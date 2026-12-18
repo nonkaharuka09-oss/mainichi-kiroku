@@ -1,0 +1,17 @@
+{
+  "name": "はるか式　まいにち記録",
+  "short_name": "まいにち記録",
+  "description": "はるか式・内臓代謝ダイエット 1年サポート講座の まいにち記録",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FCEEF3",
+  "theme_color": "#C2185B",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
