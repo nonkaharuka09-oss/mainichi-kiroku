@@ -32,3 +32,10 @@ body{padding-bottom:40px}
 .back svg{width:22px;height:22px}
 .ov .tile .k{font-size:12px;white-space:nowrap;letter-spacing:0}
 .rep .cm{white-space:pre-wrap}
+/* パソコン（広い画面） */
+@media (min-width:900px){
+  .wrap{max-width:1040px;padding:0 24px}
+  #rows{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  .paste{min-height:110px}
+  .detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0 16px;align-items:start}
+}

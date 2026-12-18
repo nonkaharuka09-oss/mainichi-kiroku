@@ -271,7 +271,7 @@ function renderDetail(s) {
   const ch = i.change;
   return `<header class="top adm"><div class="wrap"><button class="back" data-act="back">${icon('left')}一覧にもどる</button>
     <h1 class="hello">${esc(s.nickname)}さん</h1>${s.fullname ? `<div class="daycount">${esc(s.fullname)}</div>` : ''}</div></header>
-  <main class="wrap">
+  <main class="wrap"><div class="detail-grid"><div>
     <section class="card">
       <div class="kv">
         <span>スタート</span><span>${s.startDate ? mdDate(s.startDate).replace(/^/, s.startDate.slice(0, 4) + '年 ') : '―'}${i.dayN && i.dayN > 0 ? `（${i.dayN}日目）` : ''}</span>
@@ -295,6 +295,7 @@ function renderDetail(s) {
       ${lineChart(pts, s.goal)}
       ${i.months.length ? `<div class="label">月ごとの平均体重</div>${barChart(i.months)}` : ''}
     </section>
+    </div><div>
     <section class="card">
       <h2 style="font-size:18px">まいにちの報告（${reps.length}日分）</h2>
       ${shown.map(d => { const r = s.reports[d]; return `<div class="rep">
@@ -307,6 +308,7 @@ function renderDetail(s) {
     </section>
     ${sums.length ? `<section class="card"><h2 style="font-size:18px">届いたまとめ</h2>
       ${sums.map(x => `<div class="rep"><div class="rep-h"><b>${esc(x.kind)}のまとめ</b><span class="small">${esc(x.period)}</span></div><pre>${esc(x.text)}</pre></div>`).join('')}</section>` : ''}
+    </div></div>
     <details class="more"><summary>この受講生さんを一覧から消す</summary>
       <button class="btn danger" data-act="delstu">${icon('trash')}${esc(s.nickname)}さんのデータを消す</button></details>
   </main>`;
