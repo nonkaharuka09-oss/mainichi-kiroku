@@ -53,8 +53,16 @@ async function refreshFromSheet(manual = false) {
   if (!connected() || S.loading) return false;
   S.loading = true; if (manual) render();
   try {
-    const res = await fetch(conf.url + (conf.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(conf.key));
-    const j = await res.json();
+    let res;
+    try { res = await fetch(conf.url + (conf.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(conf.key)); }
+    catch (e) { throw new Error('NET'); }
+    const body = await res.text();
+    let j;
+    try { j = JSON.parse(body); }
+    catch (e) {
+      const t = body.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#?\w+;/g, ' ').replace(/\s+/g, ' ').trim();
+      throw new Error('GOOGLE:' + t.slice(0, 160));
+    }
     if (!j.ok) throw new Error(j.error || '読みこめませんでした');
     const memos = {}; Object.values(S.students).forEach(s => { if (s.memo) memos[s.id] = s.memo; });
     const next = {};
@@ -80,7 +88,11 @@ async function refreshFromSheet(manual = false) {
     if (manual) toast(`最新にしました（${Object.keys(next).length}人・${j.days.length}件）`);
     return true;
   } catch (e) {
-    toast(String(e.message).includes('あいことば') ? 'あいことばが違うようです。つなぎ方を確かめてください' : 'スプレッドシートを読みこめませんでした。インターネットのつながりを確かめてください');
+    const m = String(e.message);
+    if (m.includes('あいことば')) toast('あいことばが違うようです。つなぎ方を確かめてください');
+    else if (m.startsWith('GOOGLE:')) alert('Googleのプログラムからエラーが返ってきました。この画面の写真を送ってください。\n\n' + m.slice(7));
+    else if (m === 'NET') toast('スプレッドシートを読みこめませんでした。インターネットのつながりを確かめてください');
+    else alert('スプレッドシートを読みこめませんでした。この画面の写真を送ってください。\n\n' + m.slice(0, 160));
     return false;
   } finally { S.loading = false; render(); }
 }
