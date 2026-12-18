@@ -289,7 +289,7 @@ function renderList() {
         ${[['late', '報告が古い順'], ['new', '報告が新しい順'], ['loss', '減った量が多い順'], ['name', '名前順']].map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}
       </select></div>
     <div id="rows">${rowsHTML(list)}</div>`
-    : `<p class="empty">まだ受講生さんがいません。<br>LINEで届いた「登録のお知らせ」を貼りつけてください。</p>`}
+    : `<p class="empty">まだ受講生さんがいません。<br>${connected() ? "受講生さんがアプリで「先生に送る」を押すと、ここに出てきます。" : "LINEで届いた「登録のお知らせ」を貼りつけてください。"}</p>`}
 
     <section class="card" style="margin-top:24px">
       <h2 style="font-size:18px">この管理ページのデータ</h2>
