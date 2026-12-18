@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.2';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -376,10 +376,7 @@ function renderToday() {
 function renderBanners() {
   if (S.date !== todayKey()) return '';
   let out = '';
-  if (sheetMode() && !S.settings.consentAt) {
-    out += `<div class="banner soft"><b>先生に記録を届けるための、確認のお願いです。</b><br>
-      <button class="btn sm" data-act="consent">確認する</button></div>`;
-  } else if (!S.settings.registeredSentAt) {
+  if (!S.settings.registeredSentAt) {
     out += `<div class="banner soft"><b>はじめに、先生に「登録のお知らせ」を送ってください。</b><br>
       お名前やスタートの日が、${sheetMode() ? '' : 'LINEで'}先生に届きます。
       <button class="btn sm" data-act="${sheetMode() ? 'sendreg-sheet' : 'sendreg'}">${icon('send')}先生に登録のお知らせを送る</button></div>`;
@@ -547,9 +544,9 @@ function renderSendBox() {
   const r = rec();
   return `<div class="sendwrap">
     <div class="fl-row" aria-hidden="true">${['pink', 'white', 'yellow', 'pink', 'white'].map((k, i) => flower(k, i === 2 ? 34 : 24, i * 20)).join('')}</div>
-    <button class="btn sendbtn" data-act="${sheetMode() ? (S.settings.consentAt ? 'send-sheet' : 'consent-day') : 'send'}" ${SENDING ? 'disabled' : ''}>${icon('send')}${SENDING ? '送っています…' : r.sentAt && r.updatedAt && r.updatedAt > r.sentAt ? '直した内容を先生に送る' : '先生に送る'}</button>
-    ${r.sentAt ? `<div class="sent">${icon('check')}${sheetMode() && S.settings.consentAt ? '先生に届きました' : '送信済み'}（${new Date(r.sentAt).getMonth() + 1}/${new Date(r.sentAt).getDate()} ${pad(new Date(r.sentAt).getHours())}:${pad(new Date(r.sentAt).getMinutes())}）</div>` : ''}
-    ${sheetMode() && S.settings.consentAt ? `<button class="btn ghost sm" style="margin-top:10px" data-act="send">${icon('line')}LINEにも送る（先生とお話ししたい時）</button>` : ''}
+    <button class="btn sendbtn" data-act="${sheetMode() ? 'send-sheet' : 'send'}" ${SENDING ? 'disabled' : ''}>${icon('send')}${SENDING ? '送っています…' : r.sentAt && r.updatedAt && r.updatedAt > r.sentAt ? '直した内容を先生に送る' : '先生に送る'}</button>
+    ${r.sentAt ? `<div class="sent">${icon('check')}${sheetMode() ? '先生に届きました' : '送信済み'}（${new Date(r.sentAt).getMonth() + 1}/${new Date(r.sentAt).getDate()} ${pad(new Date(r.sentAt).getHours())}:${pad(new Date(r.sentAt).getMinutes())}）</div>` : ''}
+    ${sheetMode() ? `<button class="btn ghost sm" style="margin-top:10px" data-act="send">${icon('line')}LINEにも送る（先生とお話ししたい時）</button>` : ''}
     <p class="note center">食事の報告は、遅くても次の日の12時までに送ってくださいね。</p>
   </div>`;
 }
@@ -757,20 +754,6 @@ async function sendDaySheet() {
     toast('送れませんでした。電波のよい所で、もう一度押してください');
   }
 }
-let AFTER_CONSENT = '';
-function openConsent() {
-  $('#sheet-root').innerHTML = `<div class="sheet-bg" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="確認のお願い">
-    <h2>先生に記録を届けるための確認</h2>
-    <div class="howto" style="font-size:15px;color:var(--text)">
-      「先生に送る」を押すと、その日の記録（体重・体調・食事・写真・コメント）と、プロフィール（お名前・生年月日・身長・スタートの日・体重）が、<b>先生のGoogleスプレッドシートとGoogleドライブ</b>に保存されます。<br><br>
-      見られるのは先生だけです。ほかの受講生さんには見えません。講座のサポートのためだけに使います。<br>
-      送るのは「先生に送る」を押した時だけです。押さない日の記録は、スマホの中だけにあります。
-    </div>
-    <button class="btn" data-act="consent-ok">${icon('check')}同意して、先生に届ける</button>
-    <button class="btn ghost sm" data-act="closesheet">あとで</button>
-  </div></div>`;
-}
-
 function buildRegisterText() {
   const p = S.settings.profile;
   const L = ['【登録のお知らせ】はるか式　まいにち記録'];
@@ -1097,7 +1080,7 @@ function renderSettings() {
   const wrow = (k, l) => `<div class="stepper"><span class="k">${l}</span><button data-act="water" data-k="${k}" data-v="-0.1" aria-label="${l}を減らす">−</button><span class="v">${W[k].toFixed(1)}L</span><button data-act="water" data-k="${k}" data-v="0.1" aria-label="${l}を増やす" ${W[k] >= 1.5 ? 'disabled' : ''}>＋</button></div>`;
   return `<header class="top">${headerFlowers()}<div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">設定</h1></div></header>
   <main class="wrap">
-    <div class="privacy">${sheetMode() && S.settings.consentAt ? 'このアプリの記録は、あなたのスマホの中に保存されています。「先生に送る」を押した日の記録だけが、先生のGoogleスプレッドシートに届きます（見られるのは先生だけです）。' : 'このアプリの記録は、あなたのスマホの中だけに保存されています。'}体調で気になることがある時は、お医者さんに相談してください。</div>
+    <div class="privacy">${sheetMode() ? 'このアプリの記録は、あなたのスマホの中に保存されています。「先生に送る」を押した日の記録だけが、先生のGoogleスプレッドシートに届きます（見られるのは先生だけです）。' : 'このアプリの記録は、あなたのスマホの中だけに保存されています。'}体調で気になることがある時は、お医者さんに相談してください。</div>
 
     <section class="card">
       <h2 style="font-size:18px">プロフィール</h2>
@@ -1109,7 +1092,7 @@ function renderSettings() {
         目標体重 ${p.goalWeight ? esc(p.goalWeight) + 'kg' : '―'}<br>
       </div>
       <button class="btn sub" style="margin-top:12px" data-act="editprofile">プロフィールを直す</button>
-      <button class="btn ghost sm" data-act="${sheetMode() && S.settings.consentAt ? 'sendreg-sheet' : 'sendreg'}">${icon('send')}先生に登録のお知らせを送る${S.settings.registeredSentAt ? '（送信済み）' : ''}</button>
+      <button class="btn ghost sm" data-act="${sheetMode() ? 'sendreg-sheet' : 'sendreg'}">${icon('send')}先生に登録のお知らせを送る${S.settings.registeredSentAt ? '（送信済み）' : ''}</button>
     </section>
 
     <section class="card">
@@ -1190,10 +1173,6 @@ function renderProfileForm() {
       <label class="field"><span>スタート時の体脂肪率（%）</span><input class="inp" name="startFat" inputmode="decimal" value="${esc(p.startFat)}" placeholder="例：30.5"></label>
       <label class="field"><span>目標体重（kg）<em class="req">必須</em></span><input class="inp" name="goalWeight" inputmode="decimal" value="${esc(p.goalWeight)}" placeholder="例：48.0"></label>
     </section>
-    ${sheetMode() && !S.settings.consentAt ? `<section class="card">
-      <p style="margin:0 0 10px;font-size:15px">「先生に送る」を押すと、その日の記録（体重・体調・食事・写真・コメント）とプロフィールが、<b>先生のGoogleスプレッドシートとGoogleドライブ</b>に保存されます。見られるのは先生だけで、講座のサポートのためだけに使います。</p>
-      <label class="chip check" style="cursor:pointer"><input type="checkbox" name="consent" style="width:24px;height:24px;accent-color:#5E8C6A;flex:none"><span>同意して、先生に記録を届けます</span></label>
-    </section>` : ''}
     <p id="form-err" class="banner hidden" role="alert"></p>
     <button class="btn" type="submit" style="margin-top:6px">${first ? 'はじめる' : '保存する'}</button>
     ${first ? `<label class="btn ghost sm" style="margin-top:10px">${icon('open')}バックアップから戻す<input type="file" accept=".json,application/json" id="restore" hidden></label>` : `<button class="btn ghost" type="button" data-act="cancelprofile">やめる</button>`}
@@ -1229,13 +1208,9 @@ async function submitProfile(form) {
   if (errs.length) { box.textContent = `${errs.join('・')} を確かめてください。`; box.classList.remove('hidden'); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   p.height = String(p.height); p.startWeight = String(p.startWeight); p.startFat = p.startFat === '' ? '' : String(p.startFat); p.goalWeight = p.goalWeight === '' ? '' : String(p.goalWeight);
   const first = !S.settings.profile;
-  if (sheetMode() && !S.settings.consentAt) {
-    if (!form.querySelector('[name=consent]')?.checked) { box.textContent = '「先生に記録を届けること」への同意にチェックを入れてください。'; box.classList.remove('hidden'); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    S.settings.consentAt = new Date().toISOString();
-  }
   S.settings.profile = p;
   await saveSettings();
-  if (sheetMode() && S.settings.consentAt) sendRegisterSheet(true).then(ok => { if (ok && S.view === 'today') render(); });
+  if (sheetMode()) sendRegisterSheet(true).then(ok => { if (ok && S.view === 'today') render(); });
   S.editingProfile = false;
   S.view = first ? 'today' : 'settings';
   render();
@@ -1352,14 +1327,6 @@ document.addEventListener('click', async e => {
     case 'sendreg': openSendSheet('register', buildRegisterText()); break;
     case 'sendreg-sheet': { el.disabled = true; await sendRegisterSheet(); render(); break; }
     case 'send-sheet': sendDaySheet(); break;
-    case 'consent': AFTER_CONSENT = ''; openConsent(); break;
-    case 'consent-day': AFTER_CONSENT = 'day'; openConsent(); break;
-    case 'consent-ok': {
-      S.settings.consentAt = new Date().toISOString(); await saveSettings(); closeSheet();
-      if (AFTER_CONSENT === 'day') { AFTER_CONSENT = ''; render(); await sendDaySheet(); }
-      else { await sendRegisterSheet(); render(); }
-      break;
-    }
     case 'markreg': await markReg(); closeSheet(); render(); toast('ありがとうございます'); break;
     case 'sendsum': openSendSheet('summary', buildSummaryText(S.sumMode, S.sumAnchor)); break;
     case 'calnav': { const [y, m] = S.calMonth.split('-').map(Number); const d = new Date(y, m - 1 + +v, 1); S.calMonth = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; render(); break; }
