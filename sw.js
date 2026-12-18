@@ -1,6 +1,6 @@
 /* 一度開けば、電波がなくても使えるようにするしくみ。
    アプリを直した時は、VERSION の数字を1つ上げてください。 */
-const VERSION = 'mk-v1.0.4';
+const VERSION = 'mk-v1.0.5';
 const FILES = ['./', './index.html', './style.css', './app.js', './guide.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 

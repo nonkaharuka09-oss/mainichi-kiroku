@@ -232,3 +232,38 @@ details.more summary::-webkit-details-marker{display:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .row>.btn+.btn{margin-top:0}
 .guide-ic svg{width:22px;height:22px}
+
+/* ---------- お花のデザイン ---------- */
+body{
+  background-color:var(--pink);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg opacity='.5'%3E%3Cg transform='translate(30 34)'%3E%3Cg fill='%23fff' stroke='%23F0D2DE'%3E%3Cellipse cy='-5' rx='3.4' ry='5'/%3E%3Cellipse cy='-5' rx='3.4' ry='5' transform='rotate(72)'/%3E%3Cellipse cy='-5' rx='3.4' ry='5' transform='rotate(144)'/%3E%3Cellipse cy='-5' rx='3.4' ry='5' transform='rotate(216)'/%3E%3Cellipse cy='-5' rx='3.4' ry='5' transform='rotate(288)'/%3E%3C/g%3E%3Ccircle r='2.6' fill='%23F8DD8A'/%3E%3C/g%3E%3Cg transform='translate(128 112) rotate(20)'%3E%3Cg fill='%23F9D3E0'%3E%3Cellipse cy='-4' rx='2.8' ry='4'/%3E%3Cellipse cy='-4' rx='2.8' ry='4' transform='rotate(72)'/%3E%3Cellipse cy='-4' rx='2.8' ry='4' transform='rotate(144)'/%3E%3Cellipse cy='-4' rx='2.8' ry='4' transform='rotate(216)'/%3E%3Cellipse cy='-4' rx='2.8' ry='4' transform='rotate(288)'/%3E%3C/g%3E%3Ccircle r='2' fill='%23fff'/%3E%3C/g%3E%3Ccircle cx='96' cy='60' r='2' fill='%23F8DD8A'/%3E%3Ccircle cx='60' cy='150' r='1.8' fill='%23F3B9CC'/%3E%3Ccircle cx='160' cy='26' r='1.6' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:180px 180px;
+}
+.top{position:relative;overflow:hidden;background:linear-gradient(180deg,#fff 0%,rgba(252,238,243,.6) 100%)}
+.top .wrap{position:relative;z-index:1}
+.hdr-fl{position:absolute;right:0;top:calc(env(safe-area-inset-top) - 4px);width:150px;height:96px;z-index:0;pointer-events:none}
+.top .hello,.top .daycount{max-width:calc(100% - 110px)}
+.logo-fl{width:150px;height:96px;margin:0 auto 6px}
+.logo-fl .hdr-fl{position:static;width:150px;height:96px}
+
+.progress{display:flex;justify-content:space-between;align-items:center;gap:0;margin:8px 2px 0}
+.progress .pf{display:grid;place-items:center;width:28px;height:28px}
+.progress .pf.on svg{animation:bloom .45s ease-out}
+@keyframes bloom{from{transform:scale(.3) rotate(-40deg);opacity:.3}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.progress .pf.on svg{animation:none}}
+
+.sec-h .num{width:32px;height:32px;border-radius:50%;position:relative;font-size:14px;border:2px solid transparent}
+.sec-h .num.fl-pink{background:#FBD7E3;color:#A3134C;border-color:#F4B3C9}
+.sec-h .num.fl-yellow{background:#FDF0C2;color:#8A5A0E;border-color:#F3D77A}
+.sec-h .num.fl-white{background:#fff;color:var(--rose);border-color:#F0D6E0}
+.sec-h .num::after{content:"";position:absolute;right:-5px;top:-5px;width:12px;height:12px;border-radius:50%;
+  background:radial-gradient(circle,#F6C64F 0 28%,transparent 30%),
+    radial-gradient(circle at 50% 10%,#fff 0 30%,transparent 32%),
+    radial-gradient(circle at 90% 45%,#fff 0 30%,transparent 32%),
+    radial-gradient(circle at 75% 92%,#fff 0 30%,transparent 32%),
+    radial-gradient(circle at 25% 92%,#fff 0 30%,transparent 32%),
+    radial-gradient(circle at 10% 45%,#fff 0 30%,transparent 32%);
+  filter:drop-shadow(0 0 .6px #D9B3C3)}
+.card{border:1px solid #F6E4EB}
+.achieved .fl{flex:none}
+.fl-row{display:flex;justify-content:center;align-items:center;gap:6px;margin-bottom:10px}

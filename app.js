@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.1.0';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 const lineURL = () => TEACHER_LINE_URL || (S.settings.profile && S.settings.profile.lineUrl) || '';
@@ -75,6 +75,36 @@ function faceSvg(m) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/>${eyes}<path d="${m.mouth}"/></svg>`;
 }
 const cupSvg = (full) => `<svg viewBox="0 0 30 36" aria-hidden="true"><path d="M5 5h20l-2.5 26h-15z" fill="${full ? '#F3B7CB' : 'none'}" stroke="${full ? '#C2185B' : '#D8C3CC'}" stroke-width="1.8" stroke-linejoin="round"/>${full ? '<path d="M6.2 12h17.6" stroke="#C2185B" stroke-width="1.2" opacity=".5"/>' : ''}</svg>`;
+
+/* お花（黄色・ピンク・白） */
+const FL = {
+  pink: ['#F7B8CD', '#E47AA0', '#F8D468'],
+  yellow: ['#FBE38E', '#E9BE45', '#E9963F'],
+  white: ['#FFFFFF', '#E6CCD7', '#F5C64C'],
+  rose: ['#EE8FB1', '#C2185B', '#FBE38E']
+};
+const FL_ORDER = ['pink', 'yellow', 'white'];
+function flower(kind, size = 24, rot = 0, extra = '') {
+  const [fill, stroke, center] = FL[kind];
+  const petals = [0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-7.4" rx="5.3" ry="7.4" fill="${fill}" stroke="${stroke}" stroke-width="1.1" transform="rotate(${a})"/>`).join('');
+  return `<svg class="fl" viewBox="-16 -16 32 32" width="${size}" height="${size}" aria-hidden="true"><g transform="rotate(${rot})">${petals}<circle r="4.3" fill="${center}"/><circle r="1.4" cx="-1.2" cy="-1.2" fill="#fff" opacity=".55"/></g>${extra}</svg>`;
+}
+const leaf = (x, y, r, s = 1) => `<path d="M0 0c4-6 12-7 16-6-2 6-9 10-16 6z" fill="#9CC5A4" stroke="#6E9C79" stroke-width=".8" transform="translate(${x} ${y}) rotate(${r}) scale(${s})"/>`;
+/** 見出しの右上の、小さな花束 */
+function headerFlowers() {
+  const f = (kind, x, y, s, r) => { const [fill, stroke, center] = FL[kind];
+    return `<g transform="translate(${x} ${y}) scale(${s}) rotate(${r})">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-7.4" rx="5.3" ry="7.4" fill="${fill}" stroke="${stroke}" stroke-width="1.1" transform="rotate(${a})"/>`).join('')}<circle r="4.3" fill="${center}"/></g>`; };
+  return `<svg class="hdr-fl" viewBox="0 0 150 96" aria-hidden="true">
+    ${leaf(70, 58, -20, 1.4)}${leaf(112, 30, 150, 1.2)}${leaf(128, 70, 200, 1.1)}${leaf(48, 22, 20, 1)}
+    ${f('white', 84, 30, 1.25, 10)}${f('pink', 112, 56, 1.6, 0)}${f('yellow', 62, 70, 1.05, 20)}${f('pink', 136, 18, .8, 30)}${f('yellow', 140, 84, .7, 12)}${f('white', 38, 46, .7, 0)}
+    <circle cx="96" cy="84" r="2.4" fill="#F6C64F"/><circle cx="30" cy="18" r="2" fill="#F2A7C3"/><circle cx="124" cy="6" r="1.8" fill="#9CC5A4"/>
+  </svg>`;
+}
+/** 入力のすすみぐあい：入れた所がお花になる */
+function progFlowers(done) {
+  return done.map((d, i) => d ? `<span class="pf on">${flower(FL_ORDER[i % 3], 28, i * 17)}</span>`
+    : `<span class="pf"><svg viewBox="-16 -16 32 32" width="28" height="28" aria-hidden="true"><circle r="6" fill="#fff" stroke="#E3CCD6" stroke-width="1.5"/><path d="M0 6v7" stroke="#C9DCCD" stroke-width="1.6" stroke-linecap="round"/></svg></span>`).join('');
+}
 
 /* ---------------- 選択肢 ---------------- */
 const OPT = {
@@ -319,7 +349,7 @@ function renderToday() {
   const dn = dayNumber(S.date);
   const done = SECS.map(([id]) => secDone(id, r));
   return `
-  <header class="top"><div class="wrap">
+  <header class="top">${headerFlowers()}<div class="wrap">
     <div class="brand">はるか式　まいにち記録</div>
     <h1 class="hello">${esc(nick())}、${greeting()}</h1>
     ${dn && dn > 0 ? `<div class="daycount">スタートから ${dn}日目</div>` : ''}
@@ -332,7 +362,7 @@ function renderToday() {
     </div>
     ${isToday ? '' : `<button class="btn ghost sm" data-act="gotoday">今日の記録にもどる</button>`}
     ${renderBanners()}
-    <div class="progress" aria-label="入力のすすみぐあい">${done.map(d => `<i class="${d ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="progress" aria-label="入力のすすみぐあい">${progFlowers(done)}</div>
     <div class="small center">${done.filter(Boolean).length} / ${SECS.length} 入力しました</div>
     ${SECS.map(([id], i) => renderSec(id, i + 1)).join('')}
     <div id="sendbox">${renderSendBox()}</div>
@@ -367,7 +397,7 @@ function secWrap(id, n, title, inner) {
   const r = rec();
   const d = secDone(id, r);
   return `<section class="card" id="sec-${id}">
-    <div class="sec-h"><span class="num">${n}</span><h2>${title}</h2><span class="ok ${d ? 'on' : ''}" id="ok-${id}" aria-label="${d ? '入力ずみ' : ''}">${icon('check')}</span></div>
+    <div class="sec-h"><span class="num fl-${FL_ORDER[(n - 1) % 3]}">${n}</span><h2>${title}</h2><span class="ok ${d ? 'on' : ''}" id="ok-${id}" aria-label="${d ? '入力ずみ' : ''}">${icon('check')}</span></div>
     ${inner}</section>`;
 }
 function chips(key, list, cur, cls = '') {
@@ -457,7 +487,7 @@ function renderWater(r) {
   return `
     <div class="water-head"><div class="water-amt">${fmtL(ml)} <small>/ 目安 ${tL.toFixed(1)}L（コップ${tc}杯）</small></div></div>
     <div class="cups" aria-hidden="true">${Array.from({ length: nCups }, (_, i) => cupSvg(i < r.cups)).join('')}</div>
-    ${reached ? `<div class="achieved">${icon('check')}今日の目安に届きました。よくできました</div>` : ''}
+    ${reached ? `<div class="achieved">${flower('yellow', 26)}今日の目安に届きました。よくできました</div>` : ''}
     <div class="row">
       <button class="btn" data-act="cup" data-v="1" style="flex:2">${icon('plus')}コップ1杯（200ml）</button>
       <button class="btn ghost" data-act="cup" data-v="-1" style="flex:1" ${r.cups ? '' : 'disabled'}>1杯もどす</button>
@@ -499,7 +529,7 @@ function updateProgress() {
   const r = rec();
   const done = SECS.map(([id]) => secDone(id, r));
   const p = $('.progress');
-  if (p) p.innerHTML = done.map(d => `<i class="${d ? 'on' : ''}"></i>`).join('');
+  if (p) p.innerHTML = progFlowers(done);
   const s = $('.progress + .small');
   if (s) s.textContent = `${done.filter(Boolean).length} / ${SECS.length} 入力しました`;
   SECS.forEach(([id]) => { const ok = document.getElementById('ok-' + id); if (ok) ok.classList.toggle('on', secDone(id, r)); });
@@ -508,6 +538,7 @@ function updateProgress() {
 function renderSendBox() {
   const r = rec();
   return `<div class="sendwrap">
+    <div class="fl-row" aria-hidden="true">${['pink', 'white', 'yellow', 'pink', 'white'].map((k, i) => flower(k, i === 2 ? 34 : 24, i * 20)).join('')}</div>
     <button class="btn sendbtn" data-act="send">${icon('send')}先生に送る</button>
     ${r.sentAt ? `<div class="sent">${icon('check')}送信済み（${new Date(r.sentAt).getMonth() + 1}/${new Date(r.sentAt).getDate()} ${pad(new Date(r.sentAt).getHours())}:${pad(new Date(r.sentAt).getMinutes())}）</div>` : ''}
     <p class="note center">食事の報告は、遅くても次の日の12時までに送ってくださいね。</p>
@@ -772,7 +803,7 @@ function renderGraph() {
       d > 0 ? `${Number(b.month.slice(5))}月の平均は、先月より ${d.toFixed(2)}kg 上がっています。月の途中は、上がったり下がったりしながら進みます。大丈夫ですよ。` :
         '先月と同じくらいです。';
   }
-  return `<header class="top"><div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">グラフ・まとめ</h1></div></header>
+  return `<header class="top">${headerFlowers()}<div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">グラフ・まとめ</h1></div></header>
   <main class="wrap">
     <section class="card">
       <h2 style="font-size:18px">スタートからの変化</h2>
@@ -938,7 +969,7 @@ function renderCalendar() {
   const elapsed = S.calMonth === curMonth ? Number(today.slice(8)) : S.calMonth < curMonth ? days : 0;
   const total = Object.values(S.records).filter(hasContent).length;
   const last30 = Object.keys(S.records).filter(k => k > addDays(today, -30) && k <= today && hasContent(S.records[k])).length;
-  return `<header class="top"><div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">カレンダー</h1></div></header>
+  return `<header class="top">${headerFlowers()}<div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">カレンダー</h1></div></header>
   <main class="wrap">
     <section class="card">
       <div class="periodnav" style="margin-top:0">
@@ -965,7 +996,7 @@ function renderCalendar() {
 /* ---------- ガイド ---------- */
 function renderGuide() {
   const G = window.HARUKA_GUIDE || [];
-  return `<header class="top"><div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">はるか式ガイド</h1></div></header>
+  return `<header class="top">${headerFlowers()}<div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">はるか式ガイド</h1></div></header>
   <main class="wrap">
     <p class="small" style="margin:8px 0 0">知りたいことをタップすると、ひらきます。</p>
     ${G.map(g => {
@@ -990,7 +1021,7 @@ function renderSettings() {
   const lb = st.lastBackup;
   const W = st.water;
   const wrow = (k, l) => `<div class="stepper"><span class="k">${l}</span><button data-act="water" data-k="${k}" data-v="-0.1" aria-label="${l}を減らす">−</button><span class="v">${W[k].toFixed(1)}L</span><button data-act="water" data-k="${k}" data-v="0.1" aria-label="${l}を増やす" ${W[k] >= 1.5 ? 'disabled' : ''}>＋</button></div>`;
-  return `<header class="top"><div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">設定</h1></div></header>
+  return `<header class="top">${headerFlowers()}<div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">設定</h1></div></header>
   <main class="wrap">
     <div class="privacy">このアプリの記録は、あなたのスマホの中だけに保存されています。体調で気になることがある時は、お医者さんに相談してください。</div>
 
@@ -1066,11 +1097,11 @@ function renderProfileForm() {
   const nowY = new Date().getFullYear();
   const first = !S.settings.profile;
   return `${first ? `<div class="setup-hero wrap">
-    <svg class="logo" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="36" fill="#FCEEF3" stroke="#C2185B" stroke-width="2"/><path d="M24 44c0-11 6-18 18-20-1 12-7 19-18 20z" fill="none" stroke="#C2185B" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 44l10-10" stroke="#C2185B" stroke-width="2.4" stroke-linecap="round"/><path d="M28 52h22" stroke="#4A1F35" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <div class="logo-fl">${headerFlowers()}</div>
     <div class="brand">はるか式・内臓代謝ダイエット</div>
     <h1>まいにち記録</h1>
     <p class="small">はじめに、1回だけ教えてください。<br>あとから「設定」で直せます。</p></div>`
-    : `<header class="top"><div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">プロフィールを直す</h1></div></header>`}
+    : `<header class="top">${headerFlowers()}<div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">プロフィールを直す</h1></div></header>`}
   <form class="wrap" id="profile-form" novalidate>
     <section class="card">
       <label class="field"><span>ニックネーム<em class="req">必須</em></span><input class="inp" name="nickname" value="${esc(p.nickname)}" placeholder="アプリの中でお呼びする名前" autocomplete="nickname"></label>

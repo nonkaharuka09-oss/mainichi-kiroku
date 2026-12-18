@@ -224,9 +224,9 @@ function renderList() {
 
     <section class="card" style="margin-top:24px">
       <h2 style="font-size:18px">この管理ページのデータ</h2>
-      <p class="small" style="margin:4px 0 0">ここに取りこんだ内容は、いま開いているこの端末（スマホやパソコン）の中だけに保存されます。ほかの人には見えません。別の端末では見られないので、ときどきファイルに保存しておくと安心です。</p>
+      <p class="small" style="margin:4px 0 0">ここに取りこんだ内容は、いま開いているこの端末（スマホやパソコン）の中だけに保存されます。ほかの人には見えません。パソコンで「ファイルに保存」したファイルを、スマホのこのページで「ファイルから読みこむ」と、スマホでも同じ内容が見られます（いまの内容は消えずに、足し合わされます）。ときどきファイルに保存しておくと安心です。</p>
       <button class="btn sub" style="margin-top:10px" data-act="backup">${icon('save')}ファイルに保存（バックアップ）</button>
-      <label class="btn ghost sm" style="margin-top:10px">${icon('open')}ファイルから戻す<input type="file" id="restore" accept=".json,application/json" hidden></label>
+      <label class="btn ghost sm" style="margin-top:10px">${icon('open')}ファイルから読みこむ（足し合わせ）<input type="file" id="restore" accept=".json,application/json" hidden></label>
       <details class="more"><summary>全部消す</summary>
         <button class="btn danger" data-act="wipe">${icon('trash')}この端末の管理データを全部消す</button></details>
     </section>
@@ -325,9 +325,20 @@ async function backup() {
 async function restore(file) {
   let d; try { d = JSON.parse(await file.text()); } catch (e) { toast('このファイルは読めませんでした'); return; }
   if (!d || d.app !== 'mainichi-kiroku-sensei') { toast('管理ページのバックアップではないようです'); return; }
-  if (!confirm(`バックアップ（${d.students.length}人分）から戻します。いまの管理データは置きかわります。よろしいですか？`)) return;
-  await clearStu(); for (const s of d.students) await putStu(s);
-  await load(); S.view = 'list'; render(); toast(`${d.students.length}人分を戻しました`);
+  // 足し合わせる（いまのデータは消さない）。同じ日の報告は、ファイルの方で上書き
+  let added = 0;
+  for (const b of d.students) {
+    const s = S.students[b.id];
+    if (!s) { S.students[b.id] = b; added++; await putStu(b); continue; }
+    for (const k of ['fullname', 'birth', 'height', 'startDate', 'registeredAt']) if (!s[k] && b[k]) s[k] = b[k];
+    for (const k of ['startWeight', 'startFat', 'goal']) if (s[k] == null && b[k] != null) s[k] = b[k];
+    if (b.memo && b.memo !== s.memo) s.memo = s.memo ? (s.memo.includes(b.memo) ? s.memo : s.memo + '\n' + b.memo) : b.memo;
+    Object.assign(s.reports, b.reports || {});
+    Object.assign(s.summaries, b.summaries || {});
+    await putStu(s);
+  }
+  S.view = 'list'; render();
+  toast(`ファイルの内容を足し合わせました（${d.students.length}人分${added ? `・新しい受講生さん ${added}人` : ''}）`);
 }
 
 /* ---------- 操作 ---------- */
