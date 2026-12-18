@@ -39,3 +39,19 @@ body{padding-bottom:40px}
   .paste{min-height:110px}
   .detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0 16px;align-items:start}
 }
+
+/* みんなの体重の変化（一覧グラフ） */
+.ovc h2{font-size:18px;margin:0 0 8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-height:44px;border-radius:999px;border:1.5px solid var(--rose);background:#fff;color:var(--rose);font:inherit;font-size:15px;font-weight:700;padding:6px 10px;cursor:pointer}
+.seg button.on{background:var(--rose);color:#fff}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 6px}
+.key.down,.ovbar.down{background:var(--green)}
+.key.up,.ovbar.up{background:var(--rose)}
+.ovbars{display:flex;flex-direction:column;gap:2px}
+.ovrow{display:grid;grid-template-columns:minmax(64px,7em) 1fr 5.2em;align-items:center;gap:10px;min-height:44px;width:100%;border:0;background:none;padding:4px 6px;border-radius:10px;font:inherit;color:var(--text);cursor:pointer;text-align:left}
+.ovrow:hover,.ovrow:focus-visible{background:var(--pink)}
+.ovname{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--rose)}
+.ovtrack{height:18px;position:relative;border-left:1px solid #D9C9CF}
+.ovbar{display:block;height:100%;border-radius:0 4px 4px 0}
+.ovval{font-size:15px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}

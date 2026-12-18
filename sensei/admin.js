@@ -283,6 +283,8 @@ function renderList() {
       <div class="tile"><div class="k">3日以上報告なし</div><div class="v">${quiet}<small> 人</small></div></div>
     </div>
 
+    ${overviewChart(list)}
+
     ${total ? `<div class="searchrow" style="margin-top:14px">
       <input class="inp" id="q" type="search" placeholder="名前でさがす" value="${esc(S.q)}">
       <select class="inp" id="sort" aria-label="並べ方">
@@ -302,6 +304,40 @@ function renderList() {
         <button class="btn danger" data-act="wipe">${icon('trash')}この端末の管理データを全部消す</button></details>
     </section>
   </main>`;
+}
+/* ---------- みんなの一覧グラフ ---------- */
+function overviewChart(list) {
+  const mode = S.ovMode || 'change';
+  const rows = list.map(({ s, i }) => {
+    let val = null, label = '', cls = '';
+    if (mode === 'change' && i.change != null) {
+      val = i.change; cls = val < 0 ? 'down' : val > 0 ? 'up' : 'zero';
+      label = (val < 0 ? '−' : val > 0 ? '+' : '±') + Math.abs(val).toFixed(2) + 'kg';
+    }
+    if (mode === 'goal' && i.lastW != null && i.startW != null && s.goal != null && i.startW > s.goal) {
+      val = Math.max(0, Math.min(100, Math.round((i.startW - i.lastW) / (i.startW - s.goal) * 100)));
+      cls = 'down'; label = val + '%';
+    }
+    return { s, i, val, label, cls };
+  }).filter(r => r.val != null);
+  if (!rows.length) return list.length ? `<section class="card ovc"><h2>みんなの体重の変化</h2><p class="small" style="margin:4px 0 0">体重の記録が届くと、ここにグラフが出ます。</p></section>` : '';
+  rows.sort((a, b) => mode === 'change' ? a.val - b.val : b.val - a.val);
+  const max = mode === 'goal' ? 100 : Math.max(0.5, ...rows.map(r => Math.abs(r.val)));
+  return `<section class="card ovc">
+    <h2>みんなの体重の変化</h2>
+    <div class="seg" role="group" aria-label="グラフの種類">
+      <button class="${mode === 'change' ? 'on' : ''}" data-act="ovmode" data-v="change">スタートから何kg</button>
+      <button class="${mode === 'goal' ? 'on' : ''}" data-act="ovmode" data-v="goal">目標まで何%</button>
+    </div>
+    <p class="small" style="margin:6px 0 10px">${mode === 'change' ? 'いまの体重 − スタートの体重。<span class="key down"></span>減った <span class="key up"></span>増えた。名前を押すと、その人のページが開きます。' : 'スタートから目標体重までのうち、どこまで来たか（100%で目標に到着）。名前を押すと、その人のページが開きます。'}</p>
+    <div class="ovbars">
+      ${rows.map(r => `<button class="ovrow" data-act="open" data-v="${esc(r.s.id)}" title="${esc(r.s.nickname)}さん：${r.label}（いま ${r.i.lastW.toFixed(2)}kg／スタート ${r.i.startW.toFixed(2)}kg${r.s.goal != null ? '／目標 ' + r.s.goal + 'kg' : ''}）">
+        <span class="ovname">${esc(r.s.nickname)}</span>
+        <span class="ovtrack"><span class="ovbar ${r.cls}" style="width:${Math.max(r.val === 0 ? 0 : 2, Math.abs(r.val) / max * 100)}%"></span></span>
+        <span class="ovval">${r.label}</span>
+      </button>`).join('')}
+    </div>
+  </section>`;
 }
 function rowsHTML(list = Object.values(S.students).map(s => ({ s, i: info(s) }))) {
   const q = S.q.trim();
@@ -436,6 +472,7 @@ document.addEventListener('click', async e => {
       if (ok) saveConf(); else { delete conf.url; delete conf.key; render(); }
       break;
     }
+    case 'ovmode': S.ovMode = v; render(); break;
     case 'refresh': refreshFromSheet(true); break;
     case 'disconnect': if (!confirm('スプレッドシートとのつながりをやめますか？（スプレッドシートの記録は消えません）')) return; delete conf.url; delete conf.key; delete conf.lastAt; saveConf(); render(); break;
     case 'open': S.sel = v; S.view = 'detail'; S.showAll = false; render(); window.scrollTo(0, 0); break;
