@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -547,7 +547,7 @@ function renderSendBox() {
   const r = rec();
   return `<div class="sendwrap">
     <div class="fl-row" aria-hidden="true">${['pink', 'white', 'yellow', 'pink', 'white'].map((k, i) => flower(k, i === 2 ? 34 : 24, i * 20)).join('')}</div>
-    <button class="btn sendbtn" data-act="${sheetMode() && S.settings.consentAt ? 'send-sheet' : 'send'}" ${SENDING ? 'disabled' : ''}>${icon('send')}${SENDING ? '送っています…' : r.sentAt && r.updatedAt && r.updatedAt > r.sentAt ? '直した内容を先生に送る' : '先生に送る'}</button>
+    <button class="btn sendbtn" data-act="${sheetMode() ? (S.settings.consentAt ? 'send-sheet' : 'consent-day') : 'send'}" ${SENDING ? 'disabled' : ''}>${icon('send')}${SENDING ? '送っています…' : r.sentAt && r.updatedAt && r.updatedAt > r.sentAt ? '直した内容を先生に送る' : '先生に送る'}</button>
     ${r.sentAt ? `<div class="sent">${icon('check')}${sheetMode() && S.settings.consentAt ? '先生に届きました' : '送信済み'}（${new Date(r.sentAt).getMonth() + 1}/${new Date(r.sentAt).getDate()} ${pad(new Date(r.sentAt).getHours())}:${pad(new Date(r.sentAt).getMinutes())}）</div>` : ''}
     ${sheetMode() && S.settings.consentAt ? `<button class="btn ghost sm" style="margin-top:10px" data-act="send">${icon('line')}LINEにも送る（先生とお話ししたい時）</button>` : ''}
     <p class="note center">食事の報告は、遅くても次の日の12時までに送ってくださいね。</p>
@@ -724,7 +724,7 @@ function sheetFields(r) {
 async function sendRegisterSheet(silent = false) {
   try {
     await postSheet({ type: 'register', studentId: await ensureStudentId(), profile: Object.assign({}, S.settings.profile, { consentAt: S.settings.consentAt }) });
-    S.settings.registeredSentAt = new Date().toISOString(); await saveSettings();
+    S.settings.registeredSentAt = S.settings.sheetRegAt = new Date().toISOString(); await saveSettings();
     if (!silent) toast('先生に登録が届きました');
     return true;
   } catch (e) { if (!silent) toast('送れませんでした。電波のよい所で、もう一度押してください'); return false; }
@@ -735,7 +735,7 @@ async function sendDaySheet() {
   const date = S.date, r = rec(date);
   SENDING = true; updateProgress();
   try {
-    if (!S.settings.registeredSentAt) await sendRegisterSheet(true);
+    if (!S.settings.sheetRegAt) await sendRegisterSheet(true);
     r.photoUrls = r.photoUrls || {};
     const photos = [];
     for (const [k] of MEALS) for (const id of (r.meals[k].skipped ? [] : r.meals[k].photos)) {
@@ -757,6 +757,7 @@ async function sendDaySheet() {
     toast('送れませんでした。電波のよい所で、もう一度押してください');
   }
 }
+let AFTER_CONSENT = '';
 function openConsent() {
   $('#sheet-root').innerHTML = `<div class="sheet-bg" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="確認のお願い">
     <h2>先生に記録を届けるための確認</h2>
@@ -1351,8 +1352,14 @@ document.addEventListener('click', async e => {
     case 'sendreg': openSendSheet('register', buildRegisterText()); break;
     case 'sendreg-sheet': { el.disabled = true; await sendRegisterSheet(); render(); break; }
     case 'send-sheet': sendDaySheet(); break;
-    case 'consent': openConsent(); break;
-    case 'consent-ok': { S.settings.consentAt = new Date().toISOString(); await saveSettings(); closeSheet(); await sendRegisterSheet(); render(); break; }
+    case 'consent': AFTER_CONSENT = ''; openConsent(); break;
+    case 'consent-day': AFTER_CONSENT = 'day'; openConsent(); break;
+    case 'consent-ok': {
+      S.settings.consentAt = new Date().toISOString(); await saveSettings(); closeSheet();
+      if (AFTER_CONSENT === 'day') { AFTER_CONSENT = ''; render(); await sendDaySheet(); }
+      else { await sendRegisterSheet(); render(); }
+      break;
+    }
     case 'markreg': await markReg(); closeSheet(); render(); toast('ありがとうございます'); break;
     case 'sendsum': openSendSheet('summary', buildSummaryText(S.sumMode, S.sumAnchor)); break;
     case 'calnav': { const [y, m] = S.calMonth.split('-').map(Number); const d = new Date(y, m - 1 + +v, 1); S.calMonth = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; render(); break; }
