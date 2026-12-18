@@ -4,12 +4,12 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
    空の時は、これまでどおりLINEで送る形になります。 */
-const SHEET_URL = '';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyEPH2m2bMT8TEjQKmrcqrp1pzLDnn4dHmmUiXa220efn1FSnPqHKbq-iGOKdopGB-j/exec';
 const APP_TOKEN = 'mainichi-kiroku-2026';
 const sheetMode = () => !!SHEET_URL;
 const lineURL = () => TEACHER_LINE_URL || (S.settings.profile && S.settings.profile.lineUrl) || '';
