@@ -42,7 +42,48 @@ const delStu = id => tx('students', 'readwrite', o => o.delete(id));
 const allStu = () => tx('students', 'readonly', o => o.getAll());
 const clearStu = () => tx('students', 'readwrite', o => o.clear());
 
-const S = { students: {}, view: 'list', sel: null, q: '', sort: 'late', showAll: false };
+const S = { students: {}, view: 'list', sel: null, q: '', sort: 'late', showAll: false, loading: false };
+/* スプレッドシートとのつながり（この端末だけに保存） */
+const CONF_KEY = 'mk-sensei-conf';
+const conf = (() => { try { return JSON.parse(localStorage.getItem(CONF_KEY)) || {}; } catch (e) { return {}; } })();
+const saveConf = () => { try { localStorage.setItem(CONF_KEY, JSON.stringify(conf)); } catch (e) { } };
+const connected = () => !!(conf.url && conf.key);
+function normDate(s) { const m = String(s || '').match(/(\d{4})[\/\-年.](\d{1,2})[\/\-月.](\d{1,2})/); return m ? ymd(+m[1], +m[2], +m[3]) : ''; }
+async function refreshFromSheet(manual = false) {
+  if (!connected() || S.loading) return false;
+  S.loading = true; if (manual) render();
+  try {
+    const res = await fetch(conf.url + (conf.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(conf.key));
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || '読みこめませんでした');
+    const memos = {}; Object.values(S.students).forEach(s => { if (s.memo) memos[s.id] = s.memo; });
+    const next = {};
+    for (const p of j.students) {
+      if (!p.id) continue;
+      const s = next[p.id] = newStudent(p.nickname || '（名前なし）'); s.id = p.id;
+      Object.assign(s, { fullname: p.fullname, birth: normDate(p.birth), height: p.height, startDate: normDate(p.startDate), startWeight: num(p.startWeight), startFat: num(p.startFat), goal: num(p.goal), registeredAt: p.updatedAt || 'sheet' });
+    }
+    for (const d of j.days) {
+      if (!d.id) continue;
+      const s = next[d.id] || (next[d.id] = Object.assign(newStudent(d.nickname || '（名前なし）'), { id: d.id }));
+      const r = parseMessage(d.text || '');
+      const date = normDate(d.date) || (r && r.date);
+      if (!date) continue;
+      const { type, nick, ...rest } = r && r.type === 'day' ? r : { text: d.text };
+      s.reports[date] = Object.assign(rest, { photos: d.photos || [], receivedAt: d.receivedAt });
+      if (d.nickname) s.nickname = d.nickname;
+    }
+    Object.values(next).forEach(s => { if (memos[s.id]) s.memo = memos[s.id]; });
+    await clearStu(); for (const s of Object.values(next)) await putStu(s);
+    S.students = next;
+    conf.lastAt = new Date().toISOString(); saveConf();
+    if (manual) toast(`最新にしました（${Object.keys(next).length}人・${j.days.length}件）`);
+    return true;
+  } catch (e) {
+    toast(String(e.message).includes('あいことば') ? 'あいことばが違うようです。つなぎ方を確かめてください' : 'スプレッドシートを読みこめませんでした。インターネットのつながりを確かめてください');
+    return false;
+  } finally { S.loading = false; render(); }
+}
 function newStudent(nick) {
   return { id: nick, nickname: nick, fullname: '', birth: '', height: '', startDate: '', startWeight: null, startFat: null, goal: null, registeredAt: null, memo: '', reports: {}, summaries: {} };
 }
@@ -200,6 +241,21 @@ function renderList() {
   const quiet = list.filter(x => x.i.since == null || x.i.since >= 3).length;
   return `<header class="top adm"><div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">先生用の管理ページ</h1></div></header>
   <main class="wrap">
+    ${connected() ? `<section class="card">
+      <div class="row" style="align-items:center;flex-wrap:wrap">
+        <div style="flex:2;min-width:200px"><h2 style="font-size:18px">スプレッドシートとつながっています</h2>
+          <p class="small" style="margin:2px 0 0">最後に読みこんだ時：${conf.lastAt ? new Date(conf.lastAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'まだ'}</p></div>
+        <button class="btn" style="flex:1;min-width:160px" data-act="refresh" ${S.loading ? 'disabled' : ''}>${S.loading ? '読みこんでいます…' : '最新にする'}</button>
+      </div>
+    </section>` : `<section class="card">
+      <h2 style="font-size:18px">スプレッドシートとつなぐ</h2>
+      <p class="small" style="margin:4px 0 8px">先生のGoogleスプレッドシートの「ウェブアプリのURL」と「あいことば」を入れると、受講生さんが送った記録を、ここで自動で見られます。（この端末だけに覚えておきます）</p>
+      <label class="field"><span>ウェブアプリのURL</span><input class="inp" id="c-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label class="field"><span>あいことば</span><input class="inp" id="c-key" type="password" autocomplete="off"></label>
+      <button class="btn" data-act="connect">つなぐ</button>
+    </section>`}
+
+    ${connected() ? `<details class="more"><summary>LINEの報告を貼りつけて取りこむ（予備）</summary>` : ''}
     <section class="card">
       <h2 style="font-size:18px">LINEの報告を貼りつける</h2>
       <p class="small" style="margin:4px 0 8px">受講生さんから届いた「登録のお知らせ」「まいにち記録」「まとめ」を、LINEでコピーして、ここに貼りつけてください。何件まとめて貼っても大丈夫です。</p>
@@ -207,6 +263,7 @@ function renderList() {
       <button class="btn" style="margin-top:8px" data-act="import">${icon('plus')}取りこむ</button>
       <label class="btn ghost sm" style="margin-top:8px">${icon('open')}LINEのトーク履歴ファイル（.txt）から取りこむ<input type="file" id="txtfile" accept=".txt,text/plain" multiple hidden></label>
     </section>
+    ${connected() ? `</details>` : ''}
 
     <div class="ov">
       <div class="tile"><div class="k">受講生さん</div><div class="v">${total}<small> 人</small></div></div>
@@ -224,9 +281,11 @@ function renderList() {
 
     <section class="card" style="margin-top:24px">
       <h2 style="font-size:18px">この管理ページのデータ</h2>
-      <p class="small" style="margin:4px 0 0">ここに取りこんだ内容は、いま開いているこの端末（スマホやパソコン）の中だけに保存されます。ほかの人には見えません。パソコンで「ファイルに保存」したファイルを、スマホのこのページで「ファイルから読みこむ」と、スマホでも同じ内容が見られます（いまの内容は消えずに、足し合わされます）。ときどきファイルに保存しておくと安心です。</p>
+      ${connected() ? '<p class="small" style="margin:4px 0 0">記録のもとは、先生のGoogleスプレッドシートにあります。パソコンでもスマホでも、このページを開いて同じURLとあいことばでつなげば、同じ内容が見られます。先生のメモは、この端末の中だけに保存されます。</p>' : `<p class="small" style="margin:4px 0 0">ここに取りこんだ内容は、いま開いているこの端末（スマホやパソコン）の中だけに保存されます。ほかの人には見えません。パソコンで「ファイルに保存」したファイルを、スマホのこのページで「ファイルから読みこむ」と、スマホでも同じ内容が見られます（いまの内容は消えずに、足し合わされます）。ときどきファイルに保存しておくと安心です。</p>`}
       <button class="btn sub" style="margin-top:10px" data-act="backup">${icon('save')}ファイルに保存（バックアップ）</button>
       <label class="btn ghost sm" style="margin-top:10px">${icon('open')}ファイルから読みこむ（足し合わせ）<input type="file" id="restore" accept=".json,application/json" hidden></label>
+      ${connected() ? `<details class="more"><summary>スプレッドシートとのつながりを変える・やめる</summary>
+        <button class="btn ghost" data-act="disconnect">つながりをやめる（記録は消えません）</button></details>` : ''}
       <details class="more"><summary>全部消す</summary>
         <button class="btn danger" data-act="wipe">${icon('trash')}この端末の管理データを全部消す</button></details>
     </section>
@@ -302,6 +361,7 @@ function renderDetail(s) {
         <div class="rep-h"><b>${d.slice(0, 4)}年 ${mdDate(d)}</b><span>${r.weight != null ? r.weight.toFixed(2) + 'kg' : ''}${r.mood ? `・${esc(r.mood)}` : ''}</span></div>
         <div class="small">${r.water != null ? `水分 ${r.water}L／${r.waterT}L` : ''}${r.salt != null ? `・塩 ${r.salt ? '○' : '×'}` : ''}${r.bowel != null ? `・お通じ ${r.bowel ? '○' : '×'}` : ''}${r.ckTotal ? `・できたこと ${r.ckDone}/${r.ckTotal}` : ''}</div>
         ${r.comment ? `<div class="cm">${esc(r.comment)}</div>` : ''}
+        ${r.photos && r.photos.length ? `<div class="small" style="margin-top:4px">${r.photos.map((u, k) => /^https:\/\//.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--rose);font-weight:700;margin-right:12px">写真${k + 1}を見る</a>` : '').join('')}</div>` : ''}
         <details><summary class="small" style="min-height:40px;display:flex;align-items:center;cursor:pointer">届いた文章を見る</summary><pre>${esc(r.text)}</pre></details>
       </div>`; }).join('') || '<p class="empty">まだ報告がありません</p>'}
       ${reps.length > 14 && !S.showAll ? `<button class="btn ghost sm" data-act="showall">もっと見る（全部で${reps.length}日分）</button>` : ''}
@@ -355,6 +415,17 @@ document.addEventListener('click', async e => {
       toast(parts.length ? `取りこみました：${parts.join('・')}${c.newStu ? `（新しい受講生さん ${c.newStu}人）` : ''}` : '読みとれる報告が見つかりませんでした');
       break;
     }
+    case 'connect': {
+      const u = $('#c-url').value.trim(), k = $('#c-key').value.trim();
+      if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) { toast('URLは https://script.google.com/ から始まるものを入れてください'); return; }
+      if (!k) { toast('あいことばを入れてください'); return; }
+      conf.url = u; conf.key = k;
+      const ok = await refreshFromSheet(true);
+      if (ok) saveConf(); else { delete conf.url; delete conf.key; render(); }
+      break;
+    }
+    case 'refresh': refreshFromSheet(true); break;
+    case 'disconnect': if (!confirm('スプレッドシートとのつながりをやめますか？（スプレッドシートの記録は消えません）')) return; delete conf.url; delete conf.key; delete conf.lastAt; saveConf(); render(); break;
     case 'open': S.sel = v; S.view = 'detail'; S.showAll = false; render(); window.scrollTo(0, 0); break;
     case 'back': S.view = 'list'; render(); window.scrollTo(0, 0); break;
     case 'showall': S.showAll = true; render(); break;
@@ -390,6 +461,7 @@ async function load() { S.students = {}; for (const s of await allStu()) S.stude
   try { db = await openDB(); await load(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); }
   catch (e) { $('#app').innerHTML = '<div class="wrap"><div class="banner" style="margin-top:40px">データを保存する場所が使えませんでした。プライベートブラウズでは使えないことがあります。</div></div>'; return; }
   render();
+  if (connected()) refreshFromSheet(false);
 })();
 
 window.__adm = { extractMessages, parseMessage, importText, S };
