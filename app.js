@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 const lineURL = () => TEACHER_LINE_URL || (S.settings.profile && S.settings.profile.lineUrl) || '';
@@ -1083,7 +1083,7 @@ function renderProfileForm() {
       <div class="field"><span>スタートの日（講座を始めた日）<em class="req">必須</em></span>${dateSelects('start', p.startDate || todayKey(), 2024, nowY + 1)}</div>
       <label class="field"><span>スタート時の体重（kg）<em class="req">必須</em></span><input class="inp" name="startWeight" inputmode="decimal" value="${esc(p.startWeight)}" placeholder="例：55.20"></label>
       <label class="field"><span>スタート時の体脂肪率（%）</span><input class="inp" name="startFat" inputmode="decimal" value="${esc(p.startFat)}" placeholder="例：30.5"></label>
-      <label class="field"><span>目標体重（kg）<em class="opt">空欄でもOK</em></span><input class="inp" name="goalWeight" inputmode="decimal" value="${esc(p.goalWeight)}"></label>
+      <label class="field"><span>目標体重（kg）<em class="req">必須</em></span><input class="inp" name="goalWeight" inputmode="decimal" value="${esc(p.goalWeight)}" placeholder="例：48.0"></label>
     </section>
     <p id="form-err" class="banner hidden" role="alert"></p>
     <button class="btn" type="submit" style="margin-top:6px">${first ? 'はじめる' : '保存する'}</button>
@@ -1115,7 +1115,7 @@ async function submitProfile(form) {
   if (!start || start === 'bad') errs.push('スタートの日');
   if (!(p.startWeight > 20 && p.startWeight < 200)) errs.push('スタート時の体重');
   if (p.startFat !== '' && !(p.startFat > 1 && p.startFat < 70)) errs.push('体脂肪率');
-  if (p.goalWeight !== '' && !(p.goalWeight > 20 && p.goalWeight < 200)) errs.push('目標体重');
+  if (!(p.goalWeight > 20 && p.goalWeight < 200)) errs.push('目標体重');
   const box = $('#form-err');
   if (errs.length) { box.textContent = `${errs.join('・')} を確かめてください。`; box.classList.remove('hidden'); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   p.height = String(p.height); p.startWeight = String(p.startWeight); p.startFat = p.startFat === '' ? '' : String(p.startFat); p.goalWeight = p.goalWeight === '' ? '' : String(p.goalWeight);
