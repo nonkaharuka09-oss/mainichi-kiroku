@@ -262,7 +262,7 @@ function renderList() {
     </section>` : `<section class="card">
       <h2 style="font-size:18px">スプレッドシートとつなぐ</h2>
       <p class="small" style="margin:4px 0 8px">先生のGoogleスプレッドシートの「ウェブアプリのURL」と「あいことば」を入れると、受講生さんが送った記録を、ここで自動で見られます。（この端末だけに覚えておきます）</p>
-      <label class="field"><span>ウェブアプリのURL</span><input class="inp" id="c-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label class="field"><span>ウェブアプリのURL</span><input class="inp" id="c-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="https://script.google.com/macros/s/AKfycbyEPH2m2bMT8TEjQKmrcqrp1pzLDnn4dHmmUiXa220efn1FSnPqHKbq-iGOKdopGB-j/exec"></label>
       <label class="field"><span>あいことば</span><input class="inp" id="c-key" type="password" autocomplete="off"></label>
       <button class="btn" data-act="connect">つなぐ</button>
     </section>`}
