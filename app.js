@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.3.3';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -373,13 +373,30 @@ function renderToday() {
     <div id="sendbox">${renderSendBox()}</div>
   </main>`;
 }
+const DOWN_ARROW = `<svg class="arrow-down" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6v32M10 25l14 14 14-14" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const everSent = () => Object.values(S.records).some(r => r && r.sentAt);
 function renderBanners() {
   if (S.date !== todayKey()) return '';
   let out = '';
   if (!S.settings.registeredSentAt) {
-    out += `<div class="banner soft"><b>はじめに、先生に「登録のお知らせ」を送ってください。</b><br>
-      お名前やスタートの日が、${sheetMode() ? '' : 'LINEで'}先生に届きます。
-      <button class="btn sm" data-act="${sheetMode() ? 'sendreg-sheet' : 'sendreg'}">${icon('send')}先生に登録のお知らせを送る</button></div>`;
+    out += `<div class="step-card">
+      <div class="step-badge">まず最初に</div>
+      <p class="step-text">先生に「はじめました」と知らせます。<br>下の<b>ピンクのボタン</b>を、<b>1回だけ</b>押してください。</p>
+      <div class="step-point">${DOWN_ARROW}<span>ここを押してください</span>${DOWN_ARROW}</div>
+      <button class="btn pulse" data-act="${sheetMode() ? 'sendreg-sheet' : 'sendreg'}">${icon('send')}先生に登録のお知らせを送る</button>
+      <p class="small" style="margin:8px 0 0">お名前やスタートの日が、${sheetMode() ? '' : 'LINEで'}先生に届きます。押しても、ほかには何も起きないので安心してください。</p>
+    </div>`;
+  } else if (!everSent() && !S.settings.guideDone) {
+    out += `<div class="step-card">
+      <div class="step-badge">使い方は、3つだけです</div>
+      <ol class="step-list">
+        <li><span class="n">1</span><span>下の <b>1〜9</b> を、上から順に、あてはまる所を<b>タップ</b>します</span></li>
+        <li><span class="n">2</span><span>食事は、食べた物を<b>文字</b>で入れます（写真もつけられます）</span></li>
+        <li><span class="n">3</span><span>いちばん下の<b>「先生に送る」</b>を押します。これで先生に届きます</span></li>
+      </ol>
+      <p class="small" style="margin:6px 0 10px">全部うまらなくても大丈夫です。できた所だけで送ってくださいね。</p>
+      <button class="btn ghost sm" data-act="guidedone">わかりました（この説明を閉じる）</button>
+    </div>`;
   }
   const y = addDays(todayKey(), -1);
   const yr = S.records[y];
@@ -542,9 +559,11 @@ function updateProgress() {
 }
 function renderSendBox() {
   const r = rec();
+  const hint = !r.sentAt && !everSent() && S.date === todayKey();
   return `<div class="sendwrap">
+    ${hint ? `<div class="step-point">${DOWN_ARROW}<span>最後に、ここを押します</span>${DOWN_ARROW}</div>` : ''}
     <div class="fl-row" aria-hidden="true">${['pink', 'white', 'yellow', 'pink', 'white'].map((k, i) => flower(k, i === 2 ? 34 : 24, i * 20)).join('')}</div>
-    <button class="btn sendbtn" data-act="${sheetMode() ? 'send-sheet' : 'send'}" ${SENDING ? 'disabled' : ''}>${icon('send')}${SENDING ? '送っています…' : r.sentAt && r.updatedAt && r.updatedAt > r.sentAt ? '直した内容を先生に送る' : '先生に送る'}</button>
+    <button class="btn sendbtn${hint ? ' pulse' : ''}" data-act="${sheetMode() ? 'send-sheet' : 'send'}" ${SENDING ? 'disabled' : ''}>${icon('send')}${SENDING ? '送っています…' : r.sentAt && r.updatedAt && r.updatedAt > r.sentAt ? '直した内容を先生に送る' : '先生に送る'}</button>
     ${r.sentAt ? `<div class="sent">${icon('check')}${sheetMode() ? '先生に届きました' : '送信済み'}（${new Date(r.sentAt).getMonth() + 1}/${new Date(r.sentAt).getDate()} ${pad(new Date(r.sentAt).getHours())}:${pad(new Date(r.sentAt).getMinutes())}）</div>` : ''}
     ${sheetMode() ? `<button class="btn ghost sm" style="margin-top:10px" data-act="send">${icon('line')}LINEにも送る（先生とお話ししたい時）</button>` : ''}
     <p class="note center">食事の報告は、遅くても次の日の12時までに送ってくださいね。</p>
@@ -1210,7 +1229,7 @@ async function submitProfile(form) {
   const first = !S.settings.profile;
   S.settings.profile = p;
   await saveSettings();
-  if (sheetMode()) sendRegisterSheet(true).then(ok => { if (ok && S.view === 'today') render(); });
+  if (sheetMode()) sendRegisterSheet(true).then(ok => { if (ok && first) toast('先生に登録のお知らせが届きました'); if (ok && S.view === 'today') render(); });
   S.editingProfile = false;
   S.view = first ? 'today' : 'settings';
   render();
@@ -1327,6 +1346,7 @@ document.addEventListener('click', async e => {
     case 'sendreg': openSendSheet('register', buildRegisterText()); break;
     case 'sendreg-sheet': { el.disabled = true; await sendRegisterSheet(); render(); break; }
     case 'send-sheet': sendDaySheet(); break;
+    case 'guidedone': S.settings.guideDone = new Date().toISOString(); await saveSettings(); render(); break;
     case 'markreg': await markReg(); closeSheet(); render(); toast('ありがとうございます'); break;
     case 'sendsum': openSendSheet('summary', buildSummaryText(S.sumMode, S.sumAnchor)); break;
     case 'calnav': { const [y, m] = S.calMonth.split('-').map(Number); const d = new Date(y, m - 1 + +v, 1); S.calMonth = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; render(); break; }
