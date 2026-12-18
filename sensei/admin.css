@@ -1,0 +1,34 @@
+body{padding-bottom:40px}
+.top.adm{background:linear-gradient(180deg,#fff 0%,var(--pink) 100%)}
+.paste{width:100%;min-height:130px;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;font-size:16px;background:#fff;resize:vertical}
+.paste:focus{outline:none;border-color:var(--rose)}
+.ov{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.ov .tile{text-align:center;padding:10px 6px}
+.ov .tile .v{font-size:24px}
+.stu{display:block;width:100%;text-align:left;border:0;background:#fff;border-radius:18px;padding:14px 16px;margin:10px 0;box-shadow:0 1px 0 var(--line),0 4px 14px rgba(74,31,53,.05);color:var(--text)}
+.stu-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.stu-h b{font-size:18px;color:var(--bordeaux)}
+.stu-h .sub{font-size:13px;color:var(--muted)}
+.stu-h .last{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
+.stu-h .last.late{color:#B5476F;font-weight:700}
+.stu-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.stu-g div{background:var(--pink);border-radius:10px;padding:6px 8px;font-size:12px;color:var(--muted);line-height:1.35}
+.stu-g div b{display:block;font-size:16px;color:var(--bordeaux)}
+.stu-g div b.down{color:var(--green)}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--beige);color:var(--bordeaux)}
+.tag.warn{background:#FBE3EA;color:#A8325F}
+.searchrow{display:flex;gap:8px;margin-top:6px}
+.searchrow .inp{flex:1}
+.searchrow select{flex:none;width:auto}
+.rep{border-top:1px solid var(--line);padding:10px 0}
+.rep:first-child{border-top:0}
+.rep-h{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.rep-h b{color:var(--bordeaux)}
+.rep pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:14px;line-height:1.7;background:var(--pink);border-radius:12px;padding:10px 12px;margin:6px 0 0}
+.rep .cm{font-size:15px;margin-top:4px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px}
+.kv span:nth-child(odd){color:var(--muted)}
+.back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--rose);font-weight:700;font-size:16px;min-height:48px;padding:0}
+.back svg{width:22px;height:22px}
+.ov .tile .k{font-size:12px;white-space:nowrap;letter-spacing:0}
+.rep .cm{white-space:pre-wrap}
