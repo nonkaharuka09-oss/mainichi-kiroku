@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.5.2';
+const APP_VERSION = '1.6.0';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -1171,6 +1171,7 @@ function renderSettings() {
       前回の保存：${lb ? jpDate(lb.slice(0, 10)) : 'まだありません'}</p>
       <button class="btn" style="margin-top:10px" data-act="backup">${icon('save')}記録をファイルに保存（バックアップ）</button>
       ${navigator.canShare ? `<button class="btn ghost sm" data-act="backupshare">共有して保存する（うまく保存できない時）</button>` : ''}
+      <button class="btn ghost sm" style="margin-top:10px" data-act="pastelink">${icon('open')}先生から届いたリンクを貼りつける</button>
       <label class="btn sub" style="margin-top:10px">${icon('open')}ファイルから戻す<input type="file" accept=".json,application/json" id="restore" hidden></label>
     </section>
 
@@ -1232,7 +1233,8 @@ function renderProfileForm() {
     </section>
     <p id="form-err" class="banner hidden" role="alert"></p>
     <button class="btn" type="submit" style="margin-top:6px">${first ? 'はじめる' : '保存する'}</button>
-    ${first ? `<label class="btn ghost sm" style="margin-top:10px">${icon('open')}先生からのファイル・バックアップを読みこむ<input type="file" accept=".json,application/json" id="restore" hidden></label>` : `<button class="btn ghost" type="button" data-act="cancelprofile">やめる</button>`}
+    ${first ? `<button class="btn ghost sm" type="button" style="margin-top:10px" data-act="pastelink">${icon('open')}先生から届いたリンクを貼りつける</button>
+    <label class="btn ghost sm" style="margin-top:10px">${icon('open')}先生からのファイル・バックアップを読みこむ<input type="file" accept=".json,application/json" id="restore" hidden></label>` : `<button class="btn ghost" type="button" data-act="cancelprofile">やめる</button>`}
     <p class="note center" style="margin-bottom:20px">${sheetMode() ? 'このアプリの記録は、あなたのスマホの中に保存されます。先生に届くのは「先生に送る」を押した時だけです。' : 'このアプリの記録は、あなたのスマホの中だけに保存されます。'}</p>
   </form>`;
 }
@@ -1320,11 +1322,29 @@ async function doRestore(file) {
   toast(`${n}日分の記録を戻しました`);
 }
 /** 先生が作った「これまでの記録」ファイルを、いまの記録に足す（いまの記録は消さない） */
-async function doImport(data) {
+/** 先生から届いたリンク（…#import=…）から、記録のデータを取り出す */
+function parseImportLink(text) {
+  const m = String(text || '').match(/#import=([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    return data && data.app === 'mainichi-kiroku' && data.kind === 'import' ? data : null;
+  } catch (e) { return null; }
+}
+async function pasteImportLink() {
+  const t = prompt('先生から届いたリンクを、ここに貼りつけてください\n（リンクを長押し →「コピー」でコピーできます）');
+  if (t == null) return;
+  const data = parseImportLink(t);
+  if (!data) { toast('先生からのリンクが読みとれませんでした。もう一度コピーしてみてください'); return; }
+  await doImport(data, true);
+}
+async function doImport(data, quiet = false) {
   const recs = (data.records || []).filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.date));
   const past = Object.fromEntries(Object.entries(data.pastMonthly || {}).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && +v > 0).map(([k, v]) => [k, +v]));
   const who = data.profile && data.profile.nickname ? data.profile.nickname + 'さんの' : '';
-  if (!confirm(`${who}これまでの記録（体重${recs.length}日分・月の平均${Object.keys(past).length}ヶ月分）を、このアプリに入れます。\nいまある記録は消えません。よろしいですか？`)) return;
+  const fresh = !S.settings.profile && !Object.values(S.records).some(hasContent);
+  if (!(quiet && fresh) && !confirm(`${who}これまでの記録（体重${recs.length}日分・月の平均${Object.keys(past).length}ヶ月分）を、このアプリに入れます。\nいまある記録は消えません。よろしいですか？`)) return;
   await flushSaves();
   for (const x of recs) {
     const cur = S.records[x.date] || blankRecord(x.date);
@@ -1426,6 +1446,7 @@ document.addEventListener('click', async e => {
       else { S.openGuide = S.openGuide === v ? null : v; render(); }
       break;
     }
+    case 'pastelink': pasteImportLink(); break;
     case 'pmadd': {
       const k = `${$('#pm-y').value}-${$('#pm-m').value}`, val = parseFloat(String($('#pm-v').value).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)));
       if (!(val > 20 && val < 200)) { toast('平均体重を、数字で入れてください（例：53.7）'); return; }
@@ -1537,6 +1558,12 @@ async function loadAll() {
     db = await openDB();
     await loadAll();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+    // 先生から届いたリンクで開いた時は、これまでの記録を入れる
+    const linkData = parseImportLink(location.hash);
+    if (linkData) {
+      history.replaceState(null, '', location.pathname);
+      render(); await doImport(linkData, true); 
+    }
   } catch (e) {
     $('#app').innerHTML = `<div class="wrap"><div class="banner" style="margin-top:40px">記録を保存する場所が使えませんでした。<br>
       iPhoneの「プライベートブラウズ」では使えないことがあります。ふつうのSafari・Chromeで開いてください。</div></div>`;
