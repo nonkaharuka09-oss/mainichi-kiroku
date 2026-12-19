@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.3.3';
+const APP_VERSION = '1.4.0';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -1083,11 +1083,24 @@ function renderGuide() {
           <span style="flex:1;font-size:17px;font-weight:700;color:var(--bordeaux)">${esc(g.title)}</span>
           <span class="guide-ic" style="color:var(--muted);display:grid;width:24px">${icon(open ? 'up' : 'down')}</span>
         </button>
-        ${open ? `<div style="padding:0 16px 16px">${g.body && g.body.length ? g.body.map(t => `<p style="margin:0 0 10px">${esc(t)}</p>`).join('') : '<p class="small" style="margin:0">先生の内容を準備中です。もうしばらくお待ちください。</p>'}</div>` : ''}
+        ${open ? `<div style="padding:0 16px 16px">${g.body && g.body.length ? guideBody(g.body) : '<p class="small" style="margin:0">先生の内容を準備中です。もうしばらくお待ちください。</p>'}</div>` : ''}
       </section>`;
     }).join('')}
     <p class="note">体調で気になることがある時は、お医者さんに相談してください。</p>
   </main>`;
+}
+
+function guideBody(body) {
+  return body.map(b => {
+    if (typeof b === 'string') return `<p class="g-p">${esc(b)}</p>`;
+    if (b.h) return `<h3 class="g-h">${esc(b.h)}</h3>`;
+    if (b.point) return `<p class="g-point">${esc(b.point)}</p>`;
+    if (b.list) return `<ul class="g-list">${b.list.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    if (b.steps) return `<ol class="g-steps">${b.steps.map((t, i) => `<li><span class="n">${i + 1}</span><span>${esc(t)}</span></li>`).join('')}</ol>`;
+    if (b.table) { const t = b.table; return `<div class="g-tbl"><table>${t.cap ? `<caption>${esc(t.cap)}</caption>` : ''}<thead><tr>${t.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map((c, i) => i ? `<td>${esc(c)}</td>` : `<th scope="row">${esc(c)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+    if (b.img) return `<figure class="g-img"><img src="${esc(b.img)}" alt="${esc(b.alt || '')}" loading="lazy">${b.alt ? `<figcaption>${esc(b.alt)}</figcaption>` : ''}</figure>`;
+    return '';
+  }).join('');
 }
 
 /* ---------- 設定 ---------- */
