@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -1233,8 +1233,11 @@ function renderProfileForm() {
     </section>
     <p id="form-err" class="banner hidden" role="alert"></p>
     <button class="btn" type="submit" style="margin-top:6px">${first ? 'はじめる' : '保存する'}</button>
-    ${first ? `<button class="btn ghost sm" type="button" style="margin-top:10px" data-act="pastelink">${icon('open')}先生から届いたリンクを貼りつける</button>
-    <label class="btn ghost sm" style="margin-top:10px">${icon('open')}先生からのファイル・バックアップを読みこむ<input type="file" accept=".json,application/json" id="restore" hidden></label>` : `<button class="btn ghost" type="button" data-act="cancelprofile">やめる</button>`}
+    ${first && !draft ? `<details class="more" style="margin-bottom:20px"><summary>機種変更などで、記録を戻したい方はこちら（ふだんは使いません）</summary>
+      <p class="small" style="margin:0 0 4px">先生からリンクやファイルを受けとった方、前のスマホの記録を戻したい方だけ使ってください。</p>
+      <button class="btn ghost sm" type="button" style="margin-top:6px" data-act="pastelink">${icon('open')}先生から届いたリンクを貼りつける</button>
+      <label class="btn ghost sm" style="margin-top:10px">${icon('open')}ファイル（バックアップ）から戻す<input type="file" accept=".json,application/json" id="restore" hidden></label>
+    </details>` : first ? '' : `<button class="btn ghost" type="button" data-act="cancelprofile">やめる</button>`}
     <p class="note center" style="margin-bottom:20px">${sheetMode() ? 'このアプリの記録は、あなたのスマホの中に保存されます。先生に届くのは「先生に送る」を押した時だけです。' : 'このアプリの記録は、あなたのスマホの中だけに保存されます。'}</p>
   </form>`;
 }
