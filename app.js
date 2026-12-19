@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.4.2';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -1086,7 +1086,6 @@ function renderGuide() {
         ${open ? `<div style="padding:0 16px 16px">${g.body && g.body.length ? guideBody(g.body) : '<p class="small" style="margin:0">先生の内容を準備中です。もうしばらくお待ちください。</p>'}</div>` : ''}
       </section>`;
     }).join('')}
-    <p class="note">体調で気になることがある時は、お医者さんに相談してください。</p>
   </main>`;
 }
 
@@ -1112,7 +1111,7 @@ function renderSettings() {
   const wrow = (k, l) => `<div class="stepper"><span class="k">${l}</span><button data-act="water" data-k="${k}" data-v="-0.1" aria-label="${l}を減らす">−</button><span class="v">${W[k].toFixed(1)}L</span><button data-act="water" data-k="${k}" data-v="0.1" aria-label="${l}を増やす" ${W[k] >= 1.5 ? 'disabled' : ''}>＋</button></div>`;
   return `<header class="top">${headerFlowers()}<div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">設定</h1></div></header>
   <main class="wrap">
-    <div class="privacy">${sheetMode() ? 'このアプリの記録は、あなたのスマホの中に保存されています。「先生に送る」を押した日の記録だけが、先生のGoogleスプレッドシートに届きます（見られるのは先生だけです）。' : 'このアプリの記録は、あなたのスマホの中だけに保存されています。'}体調で気になることがある時は、お医者さんに相談してください。</div>
+    <div class="privacy">${sheetMode() ? 'このアプリの記録は、あなたのスマホの中に保存されています。「先生に送る」を押した日の記録だけが、先生のGoogleスプレッドシートに届きます（見られるのは先生だけです）。' : 'このアプリの記録は、あなたのスマホの中だけに保存されています。'}</div>
 
     <section class="card">
       <h2 style="font-size:18px">プロフィール</h2>
