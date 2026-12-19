@@ -317,3 +317,10 @@ body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/20
 .g-img{margin:6px 0 16px}
 .g-img img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #EFDDE5}
 .g-img figcaption{font-size:14px;color:var(--muted);margin-top:6px}
+
+/* 過去の月平均（手入力） */
+.pm-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.pm-row .k{flex:1;font-weight:700;color:var(--bordeaux)}
+.pm-row .inp{width:96px;flex:none;text-align:right}
+.pm-add{display:flex;gap:6px;margin:10px 0 0}
+.pm-add .inp{flex:1;min-width:0}

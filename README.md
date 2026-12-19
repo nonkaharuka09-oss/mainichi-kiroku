@@ -76,6 +76,14 @@ https://nonkaharuka09-oss.github.io/mainichi-kiroku/sensei/
 
 https://nonkaharuka09-oss.github.io/mainichi-kiroku/
 
+## これまでの記録を受講生さんのアプリに入れる
+
+- 受講生さんごとに「これまでの記録」ファイル（例：`private/〇〇_kiroku.json`）を作り、先生がLINEで受講生さんに送ります
+- 受講生さんは、アプリのはじめの画面の「先生からのファイル・バックアップを読みこむ」（または「設定」→「ファイルから戻す」）で読みこみます。いまある記録は消えずに、足されます
+- ファイルの中身：`{"app":"mainichi-kiroku","kind":"import","profile":{…},"records":[{"date":"YYYY-MM-DD","weight":…,"fat":…}],"pastMonthly":{"YYYY-MM":平均体重}}`
+- 毎日の記録がない月は「過去の月平均（手入力）」に入り、グラフの「月ごとの平均体重」に、うすい色の棒で出ます。設定画面から足す・直す・消すことができます。手入力の月平均がある月は、そちらが使われます
+- 受講生さんの記録は、アプリのプログラムにもGitHubにも入れません（`private/` と `*_kiroku.json` は `.gitignore` で公開から外しています）
+
 ## 受講生さんへの案内文
 
 ```

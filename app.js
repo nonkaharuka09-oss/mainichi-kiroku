@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.5.0';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -182,6 +182,10 @@ function defaultSettings() {
       { id: 'c5', label: '揚げ物・植物油脂のものを控えた' }
     ],
     lastBackup: null,
+    // 毎日の記録がない月の「月ごとの平均体重」（手入力・読みこみ）。{ '2026-07': 54.4 }
+    pastMonthly: {},
+    // これまでの記録を読みこんだ時の、プロフィールの下書き
+    profileDraft: null,
     createdAt: todayKey()
   };
 }
@@ -791,10 +795,14 @@ function buildRegisterText() {
 function weightSeries() {
   return Object.values(S.records).filter(r => r.weight != null).sort((a, b) => a.date < b.date ? -1 : 1);
 }
-function monthlyAverages(series) {
+function monthlyAverages(series, past = (S.settings && S.settings.pastMonthly) || {}) {
   const m = {};
   for (const r of series) { const k = r.date.slice(0, 7); (m[k] = m[k] || []).push(r.weight); }
-  return Object.keys(m).sort().map(k => ({ month: k, avg: m[k].reduce((a, b) => a + b, 0) / m[k].length, n: m[k].length }));
+  const out = {};
+  for (const k of Object.keys(m)) out[k] = { month: k, avg: m[k].reduce((a, b) => a + b, 0) / m[k].length, n: m[k].length };
+  // 手入力の月平均がある月は、そちらを使う（その月の毎日の記録が少ない時のため）
+  for (const [k, v] of Object.entries(past)) if (typeof v === 'number' && v > 0) out[k] = { month: k, avg: v, n: 0, past: true };
+  return Object.keys(out).sort().map(k => out[k]);
 }
 function niceTicks(min, max, count = 4) {
   const span = max - min || 1;
@@ -849,8 +857,8 @@ function barChart(months) {
     ${show.map((m, i) => {
       const cx = L + bw * i + bw / 2, w = Math.min(36, bw * 0.62);
       const isLast = i === show.length - 1;
-      return `<rect x="${(cx - w / 2).toFixed(1)}" y="${y(m.avg).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - B - y(m.avg)).toFixed(1)}" rx="6" fill="${isLast ? '#C2185B' : '#EBA9C1'}"/>
-      <text x="${cx}" y="${(y(m.avg) - 6).toFixed(1)}" font-size="${show.length > 8 ? 9.5 : 11}" text-anchor="middle" fill="#4A1F35" font-weight="700">${m.avg.toFixed(1)}</text>
+      return `<rect x="${(cx - w / 2).toFixed(1)}" y="${y(m.avg).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - B - y(m.avg)).toFixed(1)}" rx="6" fill="${isLast ? '#C2185B' : m.past ? '#F5D3E0' : '#EBA9C1'}" ${m.past ? 'stroke="#EBA9C1" stroke-width="1.5" stroke-dasharray="4 3"' : ''}/>
+      <text x="${cx}" y="${(y(m.avg) - 6).toFixed(1)}" font-size="${show.length > 8 ? 9.5 : show.length > 5 ? 10.5 : 11}" text-anchor="middle" fill="#4A1F35" font-weight="700">${(Math.round(m.avg * 100 + 1e-6) / 100).toFixed(show.length > 8 ? 1 : 2)}</text>
       <text x="${cx}" y="${H - B + 17}" font-size="11" text-anchor="middle" fill="#7A6670">${Number(m.month.slice(5))}月</text>`;
     }).join('')}
   </svg>`;
@@ -910,6 +918,7 @@ function renderGraph() {
       <h2 style="font-size:18px">月ごとの平均体重</h2>
       <p class="small" style="margin:4px 0 0">1日の数字より、毎月の平均で見るのが、はるか式です。</p>
       ${barChart(months)}
+      ${months.some(m => m.past) ? `<p class="small" style="margin:4px 0 0">うすい色の棒（${months.filter(m => m.past).map(m => Number(m.month.slice(5)) + '月').join('・')}）は、これまでの記録の「月の平均」です。</p>` : ''}
       ${mMsg ? `<p style="margin:8px 0 0;font-size:16px">${mMsg}</p>` : ''}
     </section>
 
@@ -1143,6 +1152,20 @@ function renderSettings() {
     </section>
 
     <section class="card">
+      <h2 style="font-size:18px">過去の月平均（手入力）</h2>
+      <p class="small" style="margin:4px 0 8px">毎日の記録がない月の「月ごとの平均体重」です。グラフの「月ごとの平均体重」に出ます。</p>
+      ${Object.keys(st.pastMonthly || {}).sort().map(k => `<div class="pm-row"><span class="k">${k.slice(0, 4)}年${Number(k.slice(5))}月</span>
+        <input class="inp" inputmode="decimal" data-pm="${k}" value="${Number(st.pastMonthly[k]).toFixed(2)}" aria-label="${k.slice(0, 4)}年${Number(k.slice(5))}月の平均体重"><span>kg</span>
+        <button class="iconbtn" data-act="pmdel" data-v="${k}" aria-label="${k.slice(0, 4)}年${Number(k.slice(5))}月を消す">${icon('trash')}</button></div>`).join('') || '<p class="small" style="margin:0 0 6px">まだありません</p>'}
+      <div class="pm-add">
+        <select class="inp" id="pm-y" aria-label="年">${[0, 1, 2].map(i => new Date().getFullYear() - i).map(y => `<option value="${y}">${y}年</option>`).join('')}</select>
+        <select class="inp" id="pm-m" aria-label="月">${Array.from({ length: 12 }, (_, i) => `<option value="${pad(i + 1)}">${i + 1}月</option>`).join('')}</select>
+        <input class="inp" id="pm-v" inputmode="decimal" placeholder="例：53.7" aria-label="平均体重（kg）">
+      </div>
+      <button class="btn ghost sm" data-act="pmadd">${icon('plus')}この月の平均を足す</button>
+    </section>
+
+    <section class="card">
       <h2 style="font-size:18px">記録のバックアップ</h2>
       <p class="small" style="margin:4px 0 0">機種変更や、うっかり消えた時のために、月に1回、ファイルに保存しておくと安心です。<br>
       前回の保存：${lb ? jpDate(lb.slice(0, 10)) : 'まだありません'}</p>
@@ -1181,7 +1204,8 @@ function dateSelects(name, val, minY, maxY) {
     <select class="inp" name="${name}-d" aria-label="日">${opt([...Array(31)].map((_, i) => i + 1), d, '日')}</select></div>`;
 }
 function renderProfileForm() {
-  const p = S.settings.profile || {};
+  const draft = !S.settings.profile && S.settings.profileDraft;
+  const p = S.settings.profile || S.settings.profileDraft || {};
   const nowY = new Date().getFullYear();
   const first = !S.settings.profile;
   return `${first ? `<div class="setup-hero wrap">
@@ -1191,6 +1215,8 @@ function renderProfileForm() {
     <p class="small">はじめに、1回だけ教えてください。<br>あとから「設定」で直せます。</p></div>`
     : `<header class="top">${headerFlowers()}<div class="wrap"><div class="brand">はるか式　まいにち記録</div><h1 class="hello">プロフィールを直す</h1></div></header>`}
   <form class="wrap" id="profile-form" novalidate>
+    ${draft ? `<div class="step-card"><div class="step-badge">これまでの記録を読みこみました</div>
+      <p class="step-text">あとは、<b>空いている所</b>を入れて、いちばん下の<b>「はじめる」</b>を押してください。</p></div>` : ''}
     <section class="card">
       <label class="field"><span>ニックネーム<em class="req">必須</em></span><input class="inp" name="nickname" value="${esc(p.nickname)}" placeholder="アプリの中でお呼びする名前" autocomplete="nickname"></label>
       <label class="field"><span>フルネーム<em class="req">必須</em></span><input class="inp" name="fullname" value="${esc(p.fullname)}" autocomplete="name"></label>
@@ -1206,7 +1232,7 @@ function renderProfileForm() {
     </section>
     <p id="form-err" class="banner hidden" role="alert"></p>
     <button class="btn" type="submit" style="margin-top:6px">${first ? 'はじめる' : '保存する'}</button>
-    ${first ? `<label class="btn ghost sm" style="margin-top:10px">${icon('open')}バックアップから戻す<input type="file" accept=".json,application/json" id="restore" hidden></label>` : `<button class="btn ghost" type="button" data-act="cancelprofile">やめる</button>`}
+    ${first ? `<label class="btn ghost sm" style="margin-top:10px">${icon('open')}先生からのファイル・バックアップを読みこむ<input type="file" accept=".json,application/json" id="restore" hidden></label>` : `<button class="btn ghost" type="button" data-act="cancelprofile">やめる</button>`}
     <p class="note center" style="margin-bottom:20px">${sheetMode() ? 'このアプリの記録は、あなたのスマホの中に保存されます。先生に届くのは「先生に送る」を押した時だけです。' : 'このアプリの記録は、あなたのスマホの中だけに保存されます。'}</p>
   </form>`;
 }
@@ -1242,6 +1268,7 @@ async function submitProfile(form) {
   S.settings.profile = p;
   await saveSettings();
   if (sheetMode()) sendRegisterSheet(true).then(ok => { if (ok && first) toast('先生に登録のお知らせが届きました'); if (ok && S.view === 'today') render(); });
+  S.settings.profileDraft = null; await saveSettings();
   S.editingProfile = false;
   S.view = first ? 'today' : 'settings';
   render();
@@ -1278,6 +1305,7 @@ async function doBackup(share) {
 async function doRestore(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch (e) { toast('このファイルは読めませんでした'); return; }
+  if (data && data.app === 'mainichi-kiroku' && data.kind === 'import') { await doImport(data); return; }
   if (!data || data.app !== 'mainichi-kiroku' || !data.settings) { toast('まいにち記録のバックアップではないようです'); return; }
   const n = (data.records || []).length;
   if (!confirm(`バックアップ（${data.exportedAt ? jpDate(keyOf(new Date(data.exportedAt))) : ''}・記録${n}日分）から戻します。\nいまこのスマホにある記録は、バックアップの内容に置きかわります。よろしいですか？`)) return;
@@ -1290,6 +1318,37 @@ async function doRestore(file) {
   S.editingProfile = false; S.view = 'today'; S.date = todayKey();
   render();
   toast(`${n}日分の記録を戻しました`);
+}
+/** 先生が作った「これまでの記録」ファイルを、いまの記録に足す（いまの記録は消さない） */
+async function doImport(data) {
+  const recs = (data.records || []).filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.date));
+  const past = Object.fromEntries(Object.entries(data.pastMonthly || {}).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && +v > 0).map(([k, v]) => [k, +v]));
+  const who = data.profile && data.profile.nickname ? data.profile.nickname + 'さんの' : '';
+  if (!confirm(`${who}これまでの記録（体重${recs.length}日分・月の平均${Object.keys(past).length}ヶ月分）を、このアプリに入れます。\nいまある記録は消えません。よろしいですか？`)) return;
+  await flushSaves();
+  for (const x of recs) {
+    const cur = S.records[x.date] || blankRecord(x.date);
+    if (cur.weight == null && +x.weight > 0) cur.weight = Math.round(+x.weight * 100) / 100;
+    if (cur.fat == null && +x.fat > 0) cur.fat = Math.round(+x.fat * 10) / 10;
+    cur.updatedAt = cur.updatedAt || new Date().toISOString();
+    S.records[x.date] = cur;
+    await idb.put('records', cur);
+  }
+  S.settings.pastMonthly = Object.assign({}, past, S.settings.pastMonthly || {});
+  const ip = data.profile || {};
+  const keys = ['nickname', 'fullname', 'birth', 'height', 'startDate', 'startWeight', 'startFat', 'goalWeight'];
+  if (S.settings.profile) {
+    const p = S.settings.profile;
+    for (const k of keys) if ((p[k] == null || p[k] === '') && ip[k]) p[k] = String(ip[k]);
+    // これまでの記録の方がスタートが早い時は、スタートをそちらに合わせる
+    if (ip.startDate && (!p.startDate || ip.startDate < p.startDate)) { p.startDate = ip.startDate; if (ip.startWeight) p.startWeight = String(ip.startWeight); p.startFat = ip.startFat ? String(ip.startFat) : ''; }
+  } else {
+    S.settings.profileDraft = Object.fromEntries(keys.map(k => [k, ip[k] != null ? String(ip[k]) : '']));
+  }
+  await saveSettings();
+  S.view = S.settings.profile ? 'graph' : 'today'; S.date = todayKey(); S.range = 'all';
+  render(); window.scrollTo(0, 0);
+  toast(`これまでの記録を入れました（${recs.length}日分）`);
 }
 async function wipeAll() {
   if (!confirm('このスマホの中の記録・写真・設定を、全部消します。\n消したものは元に戻せません。よろしいですか？')) return;
@@ -1367,6 +1426,17 @@ document.addEventListener('click', async e => {
       else { S.openGuide = S.openGuide === v ? null : v; render(); }
       break;
     }
+    case 'pmadd': {
+      const k = `${$('#pm-y').value}-${$('#pm-m').value}`, val = parseFloat(String($('#pm-v').value).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)));
+      if (!(val > 20 && val < 200)) { toast('平均体重を、数字で入れてください（例：53.7）'); return; }
+      S.settings.pastMonthly = Object.assign({}, S.settings.pastMonthly, { [k]: Math.round(val * 100) / 100 });
+      await saveSettings(); render(); toast(`${Number(k.slice(5))}月の平均を足しました`); break;
+    }
+    case 'pmdel': {
+      if (!confirm(`${v.slice(0, 4)}年${Number(v.slice(5))}月の平均を消しますか？`)) return;
+      const pm = Object.assign({}, S.settings.pastMonthly); delete pm[v]; S.settings.pastMonthly = pm;
+      await saveSettings(); render(); break;
+    }
     case 'editprofile': S.editingProfile = true; render(); break;
     case 'cancelprofile': S.editingProfile = false; S.view = 'settings'; render(); break;
     case 'water': { const k = el.dataset.k; S.settings.water[k] = Math.max(0.5, Math.min(1.5, Math.round((S.settings.water[k] + +v) * 10) / 10)); await saveSettings(); render(); break; }
@@ -1397,6 +1467,12 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const el = e.target;
+  if (el.dataset.pm) {
+    const val = parseFloat(String(el.value).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)));
+    if (!(val > 20 && val < 200)) { toast('平均体重を、数字で入れてください'); el.value = Number(S.settings.pastMonthly[el.dataset.pm]).toFixed(2); return; }
+    S.settings.pastMonthly = Object.assign({}, S.settings.pastMonthly, { [el.dataset.pm]: Math.round(val * 100) / 100 });
+    await saveSettings(); toast('直しました'); return;
+  }
   if (el.dataset.num) {
     const k = el.dataset.num, r = rec();
     const v = num(el.value);
@@ -1468,7 +1544,14 @@ async function loadAll() {
   }
   render();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => { });
+    // 新しい版が届いたら、1回だけ自動で読みこみなおす（古い画面が残らないように）
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true; flushSaves().finally(() => location.reload());
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => { });
   }
 })();
 
