@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.6.2';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -745,9 +745,26 @@ async function sendRegisterSheet(silent = false) {
   try {
     await postSheet({ type: 'register', studentId: await ensureStudentId(), profile: Object.assign({}, S.settings.profile, { consentAt: S.settings.consentAt }) });
     S.settings.registeredSentAt = S.settings.sheetRegAt = new Date().toISOString(); await saveSettings();
+    syncImportedSheet();
     if (!silent) toast('先生に登録が届きました');
     return true;
   } catch (e) { if (!silent) toast('送れませんでした。電波のよい所で、もう一度押してください'); return false; }
+}
+/** 先生のリンク・ファイルで入れた「これまでの記録」を、先生のスプレッドシートにも届ける */
+let SYNCING = false;
+async function syncImportedSheet() {
+  if (!sheetMode() || SYNCING || !S.settings.profile) return;
+  SYNCING = true;
+  try {
+    const list = Object.values(S.records).filter(r => r.imported && !r.sentAt).sort((a, b) => a.date < b.date ? -1 : 1);
+    for (const r of list) {
+      await postSheet({ type: 'day', studentId: await ensureStudentId(), nickname: S.settings.profile.nickname, date: r.date, weight: r.weight, fat: r.fat,
+        fields: sheetFields(r), text: buildReport(r), photos: [], photoUrls: {} });
+      r.sentAt = new Date().toISOString(); r.updatedAt = r.sentAt;
+      await idb.put('records', r);
+    }
+  } catch (e) { /* 電波が悪い時は、次に送る時にまた試す */ }
+  SYNCING = false;
 }
 async function sendDaySheet() {
   if (SENDING) return;
@@ -756,6 +773,7 @@ async function sendDaySheet() {
   SENDING = true; updateProgress();
   try {
     if (!S.settings.sheetRegAt) await sendRegisterSheet(true);
+    syncImportedSheet();
     r.photoUrls = r.photoUrls || {};
     const photos = [];
     for (const [k] of MEALS) for (const id of (r.meals[k].skipped ? [] : r.meals[k].photos)) {
@@ -1327,12 +1345,27 @@ async function doRestore(file) {
 /** 先生が作った「これまでの記録」ファイルを、いまの記録に足す（いまの記録は消さない） */
 /** 先生から届いたリンク（…#import=…）から、記録のデータを取り出す */
 function parseImportLink(text) {
+  const short = parseShortLink(text);
+  if (short) return short;
   const m = String(text || '').match(/#import=([A-Za-z0-9_-]+)/);
   if (!m) return null;
   try {
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
     return data && data.app === 'mainichi-kiroku' && data.kind === 'import' ? data : null;
+  } catch (e) { return null; }
+}
+/** 短いリンク：#k=1~ニックネーム~生年月日(yymmdd)~スタート日~体重~体脂肪~記録(yymmdd_体重_体脂肪-…)~月平均(yymm_体重-…)~フルネーム~身長~目標 */
+function parseShortLink(text) {
+  const m = String(text || '').match(/#k=([^\s]+)/);
+  if (!m) return null;
+  try {
+    const f = decodeURIComponent(m[1]).split('~');
+    if (f[0] !== '1') return null;
+    const d6 = v => { if (!/^\d{6}$/.test(v || '')) return ''; const y = +v.slice(0, 2); return `${y > 40 ? 19 : 20}${v.slice(0, 2)}-${v.slice(2, 4)}-${v.slice(4, 6)}`; };
+    const records = (f[6] || '').split('-').filter(Boolean).map(x => { const [d, w, fa] = x.split('_'); const r = { date: d6(d), weight: +w }; if (fa) r.fat = +fa; return r; }).filter(r => r.date);
+    const pastMonthly = Object.fromEntries((f[7] || '').split('-').filter(Boolean).map(x => { const [ym, w] = x.split('_'); return [`20${ym.slice(0, 2)}-${ym.slice(2, 4)}`, +w]; }));
+    return { app: 'mainichi-kiroku', kind: 'import', profile: { nickname: f[1] || '', birth: d6(f[2]), startDate: d6(f[3]), startWeight: f[4] || '', startFat: f[5] || '', fullname: f[8] || '', height: f[9] || '', goalWeight: f[10] || '' }, records, pastMonthly };
   } catch (e) { return null; }
 }
 async function pasteImportLink() {
@@ -1351,7 +1384,7 @@ async function doImport(data, quiet = false) {
   await flushSaves();
   for (const x of recs) {
     const cur = S.records[x.date] || blankRecord(x.date);
-    if (cur.weight == null && +x.weight > 0) cur.weight = Math.round(+x.weight * 100) / 100;
+    if (cur.weight == null && +x.weight > 0) { cur.weight = Math.round(+x.weight * 100) / 100; cur.imported = true; }
     if (cur.fat == null && +x.fat > 0) cur.fat = Math.round(+x.fat * 10) / 10;
     cur.updatedAt = cur.updatedAt || new Date().toISOString();
     S.records[x.date] = cur;
@@ -1372,6 +1405,7 @@ async function doImport(data, quiet = false) {
   S.view = S.settings.profile ? 'graph' : 'today'; S.date = todayKey(); S.range = 'all';
   render(); window.scrollTo(0, 0);
   toast(`これまでの記録を入れました（${recs.length}日分）`);
+  if (S.settings.sheetRegAt) syncImportedSheet();
 }
 async function wipeAll() {
   if (!confirm('このスマホの中の記録・写真・設定を、全部消します。\n消したものは元に戻せません。よろしいですか？')) return;
