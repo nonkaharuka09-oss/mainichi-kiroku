@@ -752,6 +752,11 @@ async function sendRegisterSheet(silent = false) {
 }
 /** 先生のリンク・ファイルで入れた「これまでの記録」を、先生のスプレッドシートにも届ける */
 let SYNCING = false;
+function importedReport(r) {
+  const L = buildReport(r).split('\n');
+  const i = L.findIndex(x => x.startsWith('体重 '));
+  return L.slice(0, i + 1).concat('（アプリを使う前の、これまでの記録です）').join('\n');
+}
 async function syncImportedSheet() {
   if (!sheetMode() || SYNCING || !S.settings.profile) return;
   SYNCING = true;
@@ -759,7 +764,7 @@ async function syncImportedSheet() {
     const list = Object.values(S.records).filter(r => r.imported && !r.sentAt).sort((a, b) => a.date < b.date ? -1 : 1);
     for (const r of list) {
       await postSheet({ type: 'day', studentId: await ensureStudentId(), nickname: S.settings.profile.nickname, date: r.date, weight: r.weight, fat: r.fat,
-        fields: sheetFields(r), text: buildReport(r), photos: [], photoUrls: {} });
+        fields: {}, text: importedReport(r), photos: [], photoUrls: {} });
       r.sentAt = new Date().toISOString(); r.updatedAt = r.sentAt;
       await idb.put('records', r);
     }
