@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.6.2';
+const APP_VERSION = '1.7.0';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -569,7 +569,7 @@ function renderSendBox() {
     <div class="fl-row" aria-hidden="true">${['pink', 'white', 'yellow', 'pink', 'white'].map((k, i) => flower(k, i === 2 ? 34 : 24, i * 20)).join('')}</div>
     <button class="btn sendbtn${hint ? ' pulse' : ''}" data-act="${sheetMode() ? 'send-sheet' : 'send'}" ${SENDING ? 'disabled' : ''}>${icon('send')}${SENDING ? '送っています…' : r.sentAt && r.updatedAt && r.updatedAt > r.sentAt ? '直した内容を先生に送る' : '先生に送る'}</button>
     ${r.sentAt ? `<div class="sent">${icon('check')}${sheetMode() ? '先生に届きました' : '送信済み'}（${new Date(r.sentAt).getMonth() + 1}/${new Date(r.sentAt).getDate()} ${pad(new Date(r.sentAt).getHours())}:${pad(new Date(r.sentAt).getMinutes())}）</div>` : ''}
-    ${sheetMode() ? `<button class="btn ghost sm" style="margin-top:10px" data-act="send">${icon('line')}LINEにも送る（先生とお話ししたい時）</button>` : ''}
+    ${sheetMode() ? `<button class="btn ghost sm" style="margin-top:10px" data-act="send">${icon('line')}もう一度LINEで送る</button>` : ''}
     <p class="note center">食事の報告は、遅くても次の日の12時までに送ってくださいね。</p>
   </div>`;
 }
@@ -651,7 +651,7 @@ async function copyText(text) {
 }
 
 let SHEET = null; // { kind:'day'|'summary', text, date?, files }
-async function openSendSheet(kind = 'day', text = null) {
+async function openSendSheet(kind = 'day', text = null, afterSheet = false) {
   await flushSaves();
   let files = [];
   if (kind === 'day') {
@@ -666,6 +666,7 @@ async function openSendSheet(kind = 'day', text = null) {
   $('#sheet-root').innerHTML = `<div class="sheet-bg" data-act="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="先生に送る">
     <div class="row" style="align-items:center"><h2 style="flex:1;margin:0">${kind === 'register' ? '登録のお知らせを送る' : '先生に送る'}</h2>
       <button class="iconbtn" style="flex:none" data-act="closesheet" aria-label="閉じる">${icon('close')}</button></div>
+    ${afterSheet ? `<div class="sent" style="margin:4px 0 10px">${icon('check')}記録が届きました。つづけて、LINEで先生に送ってください</div>` : ''}
     <div class="preview">${esc(text)}</div>
     ${files.length ? `<p class="small">食事の写真：${files.length}枚</p>` : ''}
     <button class="btn" data-act="share">${icon('line')}${canShare ? (canFiles ? '文章と写真をLINEで送る' : '文章をLINEで送る') : 'LINEで送る'}</button>
@@ -779,22 +780,14 @@ async function sendDaySheet() {
   try {
     if (!S.settings.sheetRegAt) await sendRegisterSheet(true);
     syncImportedSheet();
-    r.photoUrls = r.photoUrls || {};
-    const photos = [];
-    for (const [k] of MEALS) for (const id of (r.meals[k].skipped ? [] : r.meals[k].photos)) {
-      if (r.photoUrls[id]) continue;
-      const b = await idb.get('photos', id);
-      if (b) photos.push({ id, meal: MEALS.find(m => m[0] === k)[1], data: await blobToDataURL(b) });
-    }
-    const keep = {}; for (const [k] of MEALS) for (const id of r.meals[k].photos) if (r.photoUrls[id]) keep[id] = r.photoUrls[id];
-    const j = await postSheet({ type: 'day', studentId: await ensureStudentId(), nickname: S.settings.profile.nickname, date, weight: r.weight, fat: r.fat,
-      fields: sheetFields(r), text: buildReport(r), photos, photoUrls: keep });
-    r.photoUrls = Object.assign(keep, j.photoUrls || {});
+    /* 写真はGoogleドライブに送らない（2026-12-29 先生のご希望）。写真は、このあとLINEで先生に送る */
+    await postSheet({ type: 'day', studentId: await ensureStudentId(), nickname: S.settings.profile.nickname, date, weight: r.weight, fat: r.fat,
+      fields: sheetFields(r), text: buildReport(r), photos: [], photoUrls: {} });
     r.sentAt = new Date().toISOString(); r.updatedAt = r.sentAt;
     await idb.put('records', r);
     SENDING = false;
     if (S.date === date && S.view === 'today') render();
-    toast('先生に届きました。おつかれさまでした');
+    await openSendSheet('day', null, true);
   } catch (e) {
     SENDING = false; updateProgress();
     toast('送れませんでした。電波のよい所で、もう一度押してください');
