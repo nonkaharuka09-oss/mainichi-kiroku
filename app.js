@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -27,6 +27,67 @@ const mdDate = k => { const d = parseKey(k); return `${d.getMonth() + 1}月${d.g
 const MINUS = '\u2212';
 const signed = (v, digits) => (v > 0 ? '+' : v < 0 ? MINUS : '±') + Math.abs(v).toFixed(digits);
 const fmtL = ml => (ml / 1000).toFixed(1) + 'L';
+
+/* ---------------- 1日のカロリーの目安 ----------------
+   厚生労働省「日本人の食事摂取基準」の考え方（参考：先生が選んだ必要エネルギー量の計算）。受講生さんは女性の前提。
+   ・BMI 25未満：基礎代謝基準値 × 体重 × 活動量
+   ・BMI 25以上：肥満の人向けの式
+   痩せたい時の目安：目標の日までに目標体重になる量（脂肪1kg＝7,200kcal）。基礎代謝より下にはしない */
+const ACTIVITY = [
+  { v: 1, label: 'レベルⅠ（ふつう）', desc: '座っていることが多い。家事や移動で歩くくらい' },
+  { v: 2, label: 'レベルⅡ（よく動く）', desc: '立ち仕事・よく歩く仕事。または運動の習慣がある' },
+  { v: 3, label: 'レベルⅢ（とてもよく動く）', desc: '力仕事。または毎日ハードな運動をしている' }];
+const BMR_BASE_F = [[18, 29, 22.1], [30, 49, 21.9], [50, 64, 20.7], [65, 74, 20.7], [75, 200, 20.7]];
+const PAL = { 1: 1.5, 2: 1.75, 3: 2 }, PAL_OB_F = { 1: 1.16, 2: 1.27, 3: 1.44 };
+function energyInfo(weight, onKey) {
+  const p = S.settings.profile; if (!p || !weight) return null;
+  const age = calcAge(p.birth, onKey), h = Number(p.height), lv = Number(p.activity) || 1;
+  if (!age || age < 18 || !h) return null;
+  const bmi = weight / ((h / 100) ** 2);
+  let keep;
+  if (bmi < 25) keep = BMR_BASE_F.find(b => age >= b[0] && age <= b[1])[2] * weight * PAL[lv];
+  else keep = 448 - 7.95 * age + PAL_OB_F[lv] * (11.4 * weight + 619 * (h / 100));
+  const bmr = keep / PAL[lv];
+  const goal = Number(p.goalWeight) || null, gd = p.goalDate || null;
+  let target = null, days = null, floored = false;
+  if (goal && weight > goal) {
+    if (gd && gd > onKey) {
+      days = Math.round((new Date(gd) - new Date(onKey)) / 864e5);
+      target = keep - (weight - goal) * 7200 / days;
+    } else if (!gd) {
+      const g = BMR_BASE_F.find(b => age >= b[0] && age <= b[1])[2];
+      target = (goal / ((h / 100) ** 2) < 25) ? g * goal * PAL[lv] : keep; // 目標体重の人がキープする量
+    }
+    if (target != null && target < bmr) { target = bmr; floored = true; }
+  }
+  const r10 = v => Math.round(v / 10) * 10;
+  return { keep: r10(keep), bmr: r10(bmr), target: target != null ? r10(target) : null, floored, days, goal, gd, lv, bmi };
+}
+const kcal = v => v.toLocaleString('ja-JP');
+function energyLine(r) {
+  const w = r.weight != null ? r.weight : (prevWithWeight(r.date) || {}).weight;
+  const e = energyInfo(w, r.date); if (!e) return null;
+  return `1日の目安 ${e.target ? kcal(e.target) + 'kcal（キープ ' + kcal(e.keep) + '・基礎代謝 ' + kcal(e.bmr) + '）' : kcal(e.keep) + 'kcal（キープ）'}`;
+}
+function renderEnergy(r) {
+  const w = r.weight != null ? r.weight : (prevWithWeight(S.date) || {}).weight;
+  const e = energyInfo(w, S.date); if (!e) return '';
+  const lvl = ACTIVITY.find(a => a.v === e.lv).label.replace(/（.*）/, '');
+  const how = e.target == null ? '今の体重をキープする量です'
+    : e.gd ? `${jpDate(e.gd)}に${e.goal}kgになるペースです（あと${e.days}日）`
+    : `${e.goal}kgの人がキープする量です`;
+  return `<div class="kcalbox">
+    <div class="kcal-cap">🍚 あなたの1日の目安</div>
+    <div class="kcal-num">${kcal(e.target || e.keep)}<span>kcal</span></div>
+    <div class="kcal-how">${how}</div>
+    ${e.floored ? '<div class="kind">このペースは少し急ぎすぎなので、体を守るために基礎代謝の量にしています。目標の日を先にすると、無理なく食べながら痩せられます。</div>' : ''}
+    <div class="kcal-rows">
+      ${e.target ? `<div><span>今の体重をキープする量</span><b>${kcal(e.keep)}kcal</b></div>` : ''}
+      <div><span>基礎代謝（これより下げない）</span><b>${kcal(e.bmr)}kcal</b></div>
+    </div>
+    <div class="kcal-note">体重 ${w.toFixed(2)}kg・活動量 ${lvl}で計算しています。${e.gd ? '' : '「設定」で目標の日を入れると、その日に向けた量になります。'}</div>
+  </div>`;
+}
 
 /** 生年月日（YYYY-MM-DD）から、その日の満年齢 */
 function calcAge(birth, onKey) {
@@ -502,7 +563,8 @@ function renderWeight(r) {
       <button data-act="step" data-k="fat" data-v="-1">−1</button><button data-act="step" data-k="fat" data-v="-0.1">−0.1</button>
       <button data-act="step" data-k="fat" data-v="0.1">+0.1</button><button data-act="step" data-k="fat" data-v="1">+1</button>
     </div>
-    <p class="note">数字をタップすると、直接入れることもできます。</p>`;
+    <p class="note">数字をタップすると、直接入れることもできます。</p>
+    ${renderEnergy(r)}`;
 }
 function renderWater(r) {
   const tL = waterTargetL();
@@ -597,6 +659,7 @@ function buildReport(r) {
     const det = [r.bowel.count && label(OPT.bowelCount, r.bowel.count), r.bowel.state && label(OPT.bowelState, r.bowel.state)].filter(Boolean).join('・');
     L.push(`お通じ ○${det ? `（${det}）` : ''}`);
   } else L.push(`お通じ ${r.bowel.done === 'no' ? '×' : '―'}`);
+  { const el = energyLine(r); if (el) L.splice(L.findIndex(x => x.startsWith('体重 ')) + 1, 0, el); }
   const s = r.sleep;
   let sl = `睡眠 ${s.hours ? label(OPT.sleepHours, s.hours) : '―'}／寝つき ${s.onset ? SHORT.sleepOnset[s.onset] : '―'}／夜中 ${s.wake ? SHORT.sleepWake[s.wake] : '―'}／寝起き ${s.morning ? label(OPT.sleepMorning, s.morning) : '―'}`;
   if (s.bed || s.rise) sl += `（${s.bed || '?'}〜${s.rise || '?'}）`;
@@ -802,7 +865,8 @@ function buildRegisterText() {
   L.push(`身長：${p.height}cm`);
   L.push(`スタートの日：${p.startDate ? jpDate(p.startDate) : '―'}`);
   L.push(`スタート時：体重 ${p.startWeight}kg${p.startFat ? `／体脂肪率 ${p.startFat}%` : ''}`);
-  L.push(`目標体重：${p.goalWeight ? p.goalWeight + 'kg' : '―'}`);
+  L.push(`目標体重：${p.goalWeight ? p.goalWeight + 'kg' : '―'}${p.goalDate ? `（${jpDate(p.goalDate)}まで）` : ''}`);
+  L.push(`活動量：${(ACTIVITY.find(a => a.v === (Number(p.activity) || 1)) || ACTIVITY[0]).label}`);
   L.push('アプリの登録をしました。よろしくお願いします。');
   return L.join('\n');
 }
@@ -1145,7 +1209,8 @@ function renderSettings() {
         ${birthText(p.birth)}生まれ・${age}歳<br>
         身長 ${esc(p.height)}cm<br>
         スタート ${p.startDate ? jpDate(p.startDate) : '―'}／${esc(p.startWeight)}kg${p.startFat ? `・${esc(p.startFat)}%` : ''}<br>
-        目標体重 ${p.goalWeight ? esc(p.goalWeight) + 'kg' : '―'}<br>
+        目標体重 ${p.goalWeight ? esc(p.goalWeight) + 'kg' : '―'}${p.goalDate ? `（${jpDate(p.goalDate)}まで）` : ''}<br>
+        活動量 ${(ACTIVITY.find(a => a.v === (Number(p.activity) || 1)) || ACTIVITY[0]).label}<br>
       </div>
       <button class="btn sub" style="margin-top:12px" data-act="editprofile">プロフィールを直す</button>
       <button class="btn ghost sm" data-act="${sheetMode() ? 'sendreg-sheet' : 'sendreg'}">${icon('send')}先生に登録のお知らせを送る${S.settings.registeredSentAt ? '（送信済み）' : ''}</button>
@@ -1246,6 +1311,13 @@ function renderProfileForm() {
       <label class="field"><span>スタート時の体重（kg）<em class="req">必須</em></span><input class="inp" name="startWeight" inputmode="decimal" value="${esc(p.startWeight)}" placeholder="例：55.20"></label>
       <label class="field"><span>スタート時の体脂肪率（%）</span><input class="inp" name="startFat" inputmode="decimal" value="${esc(p.startFat)}" placeholder="例：30.5"></label>
       <label class="field"><span>目標体重（kg）<em class="req">必須</em></span><input class="inp" name="goalWeight" inputmode="decimal" value="${esc(p.goalWeight)}" placeholder="例：48.0"></label>
+      <div class="field"><span>目標の日（いつまでに）</span>${dateSelects('goal', p.goalDate || '', nowY, nowY + 3)}
+        <div class="small">入れると、その日に目標体重になるための「1日の目安カロリー」が出ます</div></div>
+    </section>
+    <section class="card">
+      <div class="field"><span>ふだんの動き方（活動量）<em class="req">必須</em></span>
+        ${ACTIVITY.map(a => `<label class="actopt"><input type="radio" name="activity" value="${a.v}" ${(Number(p.activity) || 1) === a.v ? 'checked' : ''}><span><b>${a.label}</b><small>${a.desc}</small></span></label>`).join('')}
+        <div class="small">迷ったら、レベルⅠを選んでください</div></div>
     </section>
     <p id="form-err" class="banner hidden" role="alert"></p>
     <button class="btn" type="submit" style="margin-top:6px">${first ? 'はじめる' : '保存する'}</button>
@@ -1271,7 +1343,8 @@ async function submitProfile(form) {
   const p = {
     nickname: fd.get('nickname').trim(), fullname: fd.get('fullname').trim(), birth,
     height: num(fd.get('height')), startDate: start, startWeight: num(fd.get('startWeight')),
-    startFat: num(fd.get('startFat')), goalWeight: num(fd.get('goalWeight')), lineUrl: ''
+    startFat: num(fd.get('startFat')), goalWeight: num(fd.get('goalWeight')), lineUrl: '',
+    goalDate: readDate(fd, 'goal'), activity: String(Number(fd.get('activity')) || 1)
   };
   const errs = [];
   if (!p.nickname) errs.push('ニックネーム');
@@ -1282,6 +1355,7 @@ async function submitProfile(form) {
   if (!(p.startWeight > 20 && p.startWeight < 200)) errs.push('スタート時の体重');
   if (p.startFat !== '' && !(p.startFat > 1 && p.startFat < 70)) errs.push('体脂肪率');
   if (!(p.goalWeight > 20 && p.goalWeight < 200)) errs.push('目標体重');
+  if (p.goalDate === 'bad') errs.push('目標の日');
   const box = $('#form-err');
   if (errs.length) { box.textContent = `${errs.join('・')} を確かめてください。`; box.classList.remove('hidden'); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   p.height = String(p.height); p.startWeight = String(p.startWeight); p.startFat = p.startFat === '' ? '' : String(p.startFat); p.goalWeight = p.goalWeight === '' ? '' : String(p.goalWeight);
@@ -1618,4 +1692,4 @@ async function loadAll() {
 })();
 
 // テスト用に公開（画面からは使いません）
-window.__mk = { calcAge, buildReport, buildSummaryText, summarize, monthlyAverages, S, idb, loadAll, render, flushSaves };
+window.__mk = { energyInfo, calcAge, buildReport, buildSummaryText, summarize, monthlyAverages, S, idb, loadAll, render, flushSaves };
