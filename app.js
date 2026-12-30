@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.9.1';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -219,9 +219,25 @@ function breakfastState(r) {
   if (!items.length) return 'none';
   return mealKcal(m) < 250 ? 'light' : 'good';
 }
+/** その日の「食べたカロリー − 目安」。入れていない日は null */
+function overOf(r) {
+  if (!r || !hasIntake(r)) return null;
+  const w = r.weight != null ? r.weight : (prevWithWeight(r.date) || {}).weight;
+  const e = energyInfo(w, r.date); if (!e) return null;
+  return dayKcal(r) - (e.target || e.keep);
+}
+const yesterdayOver = r => { const o = overOf(S.records[addDays(r.date, -1)]); return o != null && o > 0 ? o : 0; };
+const OVER_GUIDE = '抜くことよりも、今日は<b>脂質（油・揚げ物・お菓子）を減らす</b>ことを大事にしましょう。ゆで卵などのタンパク質とお野菜はしっかり、糖は旬の果物をメインにしていきましょう。';
+const BF_OVER = {
+  none: ['tip', o => `🌙 昨日は目安より ${kcal(o)}kcal オーバーでした。今朝は、お腹がすくまで無理に食べなくて大丈夫です。<br>ただ、夜にドカ食いしないように、お腹がすいたらすぐに食べましょう。ゆで卵や果物がおすすめです。<br>${OVER_GUIDE}`],
+  skip: ['tip', o => `🌙 昨日は目安より ${kcal(o)}kcal オーバーだったので、今朝は食べなくて大丈夫です。<br>夜にドカ食いしないように、お腹がすいたらすぐに、ゆで卵や果物を食べましょう。<br>${OVER_GUIDE}`],
+  drink: ['tip', o => `🌙 昨日は目安より ${kcal(o)}kcal オーバーだったので、お腹がすいていなければ飲み物だけでも大丈夫です。<br>お腹がすいたらすぐに、ゆで卵や果物を食べましょう。夜のドカ食いに気をつけてくださいね。<br>${OVER_GUIDE}`],
+  light: ['good', o => `🌸 昨日のオーバー分も、ここから整えていけます。<br>${OVER_GUIDE}`],
+  good: ['good', o => `🌸 朝ごはん、しっかり食べられました！<br>${OVER_GUIDE}`]
+};
 const BF_MSG = {
-  none: ['tip', '🌅 朝ごはんは、しっかり食べましょう。朝に食べると体があたたまって、1日の代謝のスイッチが入ります。'],
-  skip: ['warn', '🌅 朝ごはんを抜くと、体が「ためこむモード」になって、かえって痩せにくくなります。ゆで卵1個やおにぎり1個からでいいので、明日は何か食べてみましょうね。'],
+  none: ['tip', '🌅 朝ごはんは、しっかり食べましょう。お腹がすいていなくても、ゆで卵や果物など少しでも食べると、体があたたまって1日の代謝のスイッチが入ります。'],
+  skip: ['warn', '🌅 お腹がすいていなくても、朝ごはんはしっかり食べていきましょう。抜くと体が「ためこむモード」になって、かえって痩せにくくなります。ゆで卵1個や果物からでいいので、何か食べてみましょうね。'],
   drink: ['warn', '☕ コーヒーやミルクなど、飲み物だけの朝ごはんはやめましょうね。ゆで卵・ごはん・お味噌汁など、「かんで食べるもの」を1つ足してください。'],
   light: ['tip', '🍙 朝ごはん、食べられてえらいです！もう少しだけ足せると、もっと痩せやすくなります。ゆで卵やごはん、さつまいもを1つ足してみましょう。'],
   good: ['good', '🌸 朝ごはん、しっかり食べられました！これで1日の代謝のスイッチが入りましたよ。']
@@ -639,8 +655,13 @@ function renderMeal(r, k) {
       ${m.photos.map(id => `<div class="ph"><img data-photo="${id}" alt="${MEAL_TITLE[k]}の写真"><button data-act="delph" data-meal="${k}" data-v="${id}" aria-label="写真を消す">${icon('close')}</button></div>`).join('')}
       ${m.photos.length < 4 ? `<label class="addph">${icon('camera')}写真<input type="file" accept="image/*" data-photo-for="${k}" hidden></label>` : ''}
     </div>`}
-    ${k === 'breakfast' ? (([cls, t]) => `<div class="bfmsg ${cls}">${t}</div>`)(BF_MSG[breakfastState(r)]) : ''}
+    ${k === 'breakfast' ? renderBfMsg(r) : ''}
   </div>`;
+}
+function renderBfMsg(r) {
+  const st = breakfastState(r), yo = yesterdayOver(r);
+  if (yo) { const [cls, f] = BF_OVER[st]; return `<div class="bfmsg ${cls}">${f(yo)}</div>`; }
+  const [cls, t] = BF_MSG[st]; return `<div class="bfmsg ${cls}">${t}</div>`;
 }
 function renderMealKcal(m, k) {
   const items = m.items || [], open = S.kcalOpen === k;
@@ -668,7 +689,7 @@ function renderIntake(r) {
       <div class="ik-diff ${d > 0 ? 'over' : 'under'}">${d > 0 ? `目安より ${kcal(d)}kcal オーバー` : d < 0 ? `目安まで あと ${kcal(-d)}kcal` : 'ぴったり目安どおり！'}</div>`;
     const dn = r.meals.dinner; const dayDone = r.date < todayKey() || dn.skipped || (dn.items || []).length > 0;
     if (total < e.bmr && dayDone) diff += `<div class="kind">今日は基礎代謝（${kcal(e.bmr)}kcal）より少なめです。食べなさすぎると体が燃やすのをやめてしまうので、もう少し食べてくださいね。</div>`;
-    else if (d > 300) diff += `<div class="kind">食べすぎた日があっても大丈夫。明日、朝ごはんをしっかり食べて、いつものペースにもどしましょう。</div>`;
+    else if (d > 0) diff += `<div class="kind">オーバーしても大丈夫です。明日の朝は、お腹がすくまで無理に食べなくてOK。お腹がすいたら、ゆで卵や果物をすぐに食べましょう。<br>抜くことよりも、<b>脂質（油・揚げ物・お菓子）を減らす</b>ことを大事に。タンパク質とお野菜はしっかり、糖は旬の果物をメインにしていきましょう。</div>`;
   }
   return `<div class="intake"><div class="ik-cap">🍽️ 今日食べたカロリー（およそ）</div>
     <div class="ik-num">${kcal(total)}<span>kcal</span></div>${diff}</div>`;
@@ -750,7 +771,7 @@ function buildReport(r) {
     const goal = e ? (e.target || e.keep) : null, d = goal ? total - goal : 0;
     L.push(`食べたカロリー 約${kcal(total)}kcal${goal ? `（目安${kcal(goal)}・${d > 0 ? kcal(d) + 'オーバー' : d < 0 ? 'あと' + kcal(-d) : 'ぴったり'}）` : ''}`);
   }
-  { const bs = breakfastState(r); if (bs === 'drink') L.push('※朝ごはんが飲み物だけでした'); }
+  { const bs = breakfastState(r); if (bs === 'drink' && !yesterdayOver(r)) L.push('※朝ごはんが飲み物だけでした'); }
   const list = S.settings.checklist;
   if (list.length) {
     const doneL = list.filter(c => r.checks[c.id]);
@@ -1785,4 +1806,4 @@ async function loadAll() {
 })();
 
 // テスト用に公開（画面からは使いません）
-window.__mk = { breakfastState, dayKcal, energyInfo, calcAge, buildReport, buildSummaryText, summarize, monthlyAverages, S, idb, loadAll, render, flushSaves };
+window.__mk = { yesterdayOver, overOf, breakfastState, dayKcal, energyInfo, calcAge, buildReport, buildSummaryText, summarize, monthlyAverages, S, idb, loadAll, render, flushSaves };
