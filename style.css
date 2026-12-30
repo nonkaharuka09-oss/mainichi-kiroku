@@ -337,3 +337,28 @@ body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/20
 .actopt{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line,#f1d6e1);border-radius:14px;padding:10px 12px;margin-top:8px;background:#fff}
 .actopt input{margin-top:4px;width:20px;height:20px;accent-color:var(--rose,#C2185B)}
 .actopt b{display:block;font-size:15px}.actopt small{display:block;font-size:13px;color:var(--muted)}
+
+/* 食べたカロリー */
+.mk{margin-top:8px;background:#fffafc;border:1.5px dashed var(--line);border-radius:14px;padding:10px 12px}
+.mk-h{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}.mk-h b{color:var(--text);font-size:16px}
+.mk-items{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.mk-it{border:1px solid var(--pink2);background:var(--pink);border-radius:999px;padding:6px 10px;font-size:13.5px;color:var(--text)}
+.mk-it span{margin-left:6px;color:var(--rose);font-weight:800}
+.mk .btn.sm{margin-top:8px}
+.mk-panel{margin-top:8px}
+.mk-g{font-weight:800;color:var(--rose);font-size:14px;margin:10px 0 6px}
+.mk-btns{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.mk-btns button{min-height:48px;border:1.5px solid var(--line);background:#fff;border-radius:12px;font-size:14px;color:var(--text);padding:6px 8px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:4px}
+.mk-btns button small{color:var(--muted);font-size:12px;white-space:nowrap}
+.mk-btns button:active{background:var(--pink)}
+.mk-own{display:grid;grid-template-columns:1fr 76px auto;gap:6px;align-items:center}
+.bfmsg{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.6}
+.bfmsg.tip{background:var(--beige);color:var(--text)}
+.bfmsg.warn{background:#fff0f0;color:#9E1349;border:1.5px solid #f5c2cf;font-weight:700}
+.bfmsg.good{background:var(--green-lt);color:#2f5a3a;font-weight:700}
+.intake{margin-top:16px;background:linear-gradient(135deg,#fff5f8,#fff);border:2px solid var(--line);border-radius:18px;padding:14px 16px;text-align:center}
+.ik-cap{font-weight:800;color:var(--rose);font-size:15px}
+.ik-num{font-size:38px;font-weight:900;line-height:1.15;margin:4px 0}.ik-num span{font-size:16px;margin-left:4px}
+.ik-goal{font-size:14px;color:var(--muted)}
+.ik-diff{font-size:18px;font-weight:800;margin-top:4px}
+.ik-diff.under{color:var(--green)}.ik-diff.over{color:var(--rose)}

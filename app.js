@@ -4,7 +4,7 @@
 'use strict';
 
 /* ---------------- 基本 ---------------- */
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 /* 先生の公式LINE（受講生さんは入力しません。ここに先生のURLを入れておきます） */
 const TEACHER_LINE_URL = 'https://lin.ee/tQS1mSA1';
 /* 先生のGoogleスプレッドシート（受けとり口のURL）。入っている時は「先生に送る」でここに直接届きます。
@@ -191,6 +191,41 @@ const SHORT = { // 送る文章用の短い言い方
 };
 const label = (list, v) => (list.find(o => o[0] === v) || [, ''])[1];
 const MEALS = [['breakfast', '朝'], ['lunch', '昼'], ['dinner', '夜'], ['snack', '間食']];
+/* 食べたもののカロリー（ふつうの1人前の目安）。d = 飲み物 */
+const FOODS = [
+  ['主食', [['ごはん 小盛り', 160], ['ごはん 茶碗1杯', 240], ['おにぎり 1個', 180], ['パン 1枚', 150], ['さつまいも 半分', 150], ['甘栗 1袋', 130], ['オートミール', 110]]],
+  ['たんぱく質', [['ゆで卵 1個', 80], ['目玉焼き・卵焼き', 100], ['納豆 1パック', 90], ['豆腐 半丁', 110], ['鶏むね・蒸し鶏', 100], ['牛肉', 200], ['豚肉', 180], ['鮭 1切れ', 130], ['サバ缶 半分', 150], ['ヨーグルト', 80]]],
+  ['野菜・汁物', [['野菜・サラダ', 30], ['味噌汁', 50], ['具だくさんスープ', 100], ['海藻・きのこ', 15]]],
+  ['果物', [['みかん 1個', 40], ['バナナ 1本', 90], ['キウイ 1個', 50], ['りんご 半分', 70], ['いちご 5粒', 30]]],
+  ['飲み物', [['コーヒー・お茶', 5, 1], ['カフェオレ', 70, 1], ['ホットミルク', 130, 1], ['豆乳', 110, 1], ['アーモンドミルク', 40, 1], ['スムージー', 150, 1]]],
+  ['おやつ', [['お菓子 小袋', 150], ['チョコ 数かけ', 100], ['和菓子 1個', 220], ['ケーキ 1個', 300], ['ナッツ ひとつかみ', 120]]]];
+const FOOD_MAP = Object.fromEntries(FOODS.flatMap(([, a]) => a.map(f => [f[0], f])));
+const mealKcal = m => (m.items || []).reduce((a, it) => a + (Number(it.k) || 0), 0);
+const dayKcal = r => MEALS.reduce((a, [k]) => a + (r.meals[k].skipped ? 0 : mealKcal(r.meals[k])), 0);
+const hasIntake = r => MEALS.some(([k]) => !r.meals[k].skipped && (r.meals[k].items || []).length);
+const DRINK_RE = /コーヒー|珈琲|紅茶|お茶|緑茶|ミルク|牛乳|豆乳|アーモンド効果|カフェオレ|ラテ|スムージー|ジュース|白湯|水|プロテイン/;
+/** 朝ごはんの様子：skip / drink（飲み物だけ）/ light（少なめ）/ good / none */
+function breakfastState(r) {
+  const m = r.meals.breakfast;
+  if (m.skipped) return 'skip';
+  const items = m.items || [];
+  const food = items.filter(it => !it.d);
+  if (items.length && !food.length) return 'drink';
+  if (!items.length && m.text.trim()) {
+    const parts = m.text.split(/[、,，・\s\n]+/).filter(Boolean);
+    if (parts.length && parts.every(p => DRINK_RE.test(p))) return 'drink';
+    return 'none';
+  }
+  if (!items.length) return 'none';
+  return mealKcal(m) < 250 ? 'light' : 'good';
+}
+const BF_MSG = {
+  none: ['tip', '🌅 朝ごはんは、しっかり食べましょう。朝に食べると体があたたまって、1日の代謝のスイッチが入ります。'],
+  skip: ['warn', '🌅 朝ごはんを抜くと、体が「ためこむモード」になって、かえって痩せにくくなります。ゆで卵1個やおにぎり1個からでいいので、明日は何か食べてみましょうね。'],
+  drink: ['warn', '☕ コーヒーやミルクなど、飲み物だけの朝ごはんはやめましょうね。ゆで卵・ごはん・お味噌汁など、「かんで食べるもの」を1つ足してください。'],
+  light: ['tip', '🍙 朝ごはん、食べられてえらいです！もう少しだけ足せると、もっと痩せやすくなります。ゆで卵やごはん、さつまいもを1つ足してみましょう。'],
+  good: ['good', '🌸 朝ごはん、しっかり食べられました！これで1日の代謝のスイッチが入りましたよ。']
+};
 const MEAL_TITLE = { breakfast: '朝ごはん', lunch: '昼ごはん', dinner: '夜ごはん', snack: '間食' };
 
 /* ---------------- 保存（IndexedDB） ---------------- */
@@ -271,7 +306,7 @@ function blankRecord(date) {
     bowel: { done: null, count: null, state: null },
     sleep: { hours: null, onset: null, wake: null, morning: null, bed: '', rise: '' },
     bath: null, body: [], bodyOther: '',
-    meals: Object.fromEntries(MEALS.map(([k]) => [k, { time: '', text: '', skipped: false, photos: [] }])),
+    meals: Object.fromEntries(MEALS.map(([k]) => [k, { time: '', text: '', skipped: false, photos: [], items: [] }])),
     checks: {}, mood: null, comment: '', sentAt: null, updatedAt: null
   };
 }
@@ -519,7 +554,7 @@ function renderSec(id, n) {
       <p class="small" style="margin:0 0 8px">あてはまるものを、いくつでもタップしてください</p>
       <div class="chips">${OPT.body.map(b => `<button class="chip ${r.body.includes(b) ? 'on' : ''}" data-act="body" data-v="${b}" aria-pressed="${r.body.includes(b)}">${b}</button>`).join('')}</div>
       <label class="field"><span>その他</span><input class="inp" type="text" data-field="bodyOther" value="${esc(r.bodyOther)}" placeholder="気になったことがあれば"></label>`);
-    case 'meals': return secWrap(id, n, title, MEALS.map(([k]) => renderMeal(r, k)).join(''));
+    case 'meals': return secWrap(id, n, title, MEALS.map(([k]) => renderMeal(r, k)).join('') + renderIntake(r));
     case 'checks': {
       const list = S.settings.checklist;
       return secWrap(id, n, title, list.length ? `
@@ -599,11 +634,44 @@ function renderMeal(r, k) {
     <div class="timerow"><input class="inp" type="time" data-field="meals.${k}.time" value="${esc(m.time)}" aria-label="${MEAL_TITLE[k]}の時刻">
       <button class="btn ghost sm" data-act="now" data-v="${k}">今</button></div>
     <textarea class="inp" rows="2" data-field="meals.${k}.text" placeholder="食べたもの">${esc(m.text)}</textarea>
+    ${renderMealKcal(m, k)}
     <div class="photos">
       ${m.photos.map(id => `<div class="ph"><img data-photo="${id}" alt="${MEAL_TITLE[k]}の写真"><button data-act="delph" data-meal="${k}" data-v="${id}" aria-label="写真を消す">${icon('close')}</button></div>`).join('')}
       ${m.photos.length < 4 ? `<label class="addph">${icon('camera')}写真<input type="file" accept="image/*" data-photo-for="${k}" hidden></label>` : ''}
     </div>`}
+    ${k === 'breakfast' ? (([cls, t]) => `<div class="bfmsg ${cls}">${t}</div>`)(BF_MSG[breakfastState(r)]) : ''}
   </div>`;
+}
+function renderMealKcal(m, k) {
+  const items = m.items || [], open = S.kcalOpen === k;
+  return `<div class="mk">
+    <div class="mk-h"><span>カロリー</span><b>${items.length ? '約 ' + kcal(mealKcal(m)) + 'kcal' : '―'}</b></div>
+    ${items.length ? `<div class="mk-items">${items.map((it, i) => `<button class="mk-it" data-act="kdel" data-meal="${k}" data-v="${i}" aria-label="${esc(it.n)}を消す">${esc(it.n)} ${it.k}<span>×</span></button>`).join('')}</div>` : ''}
+    <button class="btn ghost sm" data-act="kopen" data-v="${k}">${open ? 'とじる' : '＋ 食べたものをタップしてカロリーを入れる'}</button>
+    ${open ? `<div class="mk-panel">
+      ${FOODS.map(([g, a]) => `<div class="mk-g">${g}</div><div class="mk-btns">${a.map(f => `<button data-act="kadd" data-meal="${k}" data-v="${esc(f[0])}">${f[0]}<small>${f[1]}</small></button>`).join('')}</div>`).join('')}
+      <div class="mk-g">一覧にないもの</div>
+      <div class="mk-own"><input class="inp" id="kname-${k}" placeholder="名前（なくてもOK）"><input class="inp" id="kval-${k}" inputmode="numeric" placeholder="kcal"><button class="btn sub sm" data-act="kaddown" data-v="${k}">足す</button></div>
+      <p class="note">数字は、ふつうの1人前のおよその目安です。多い・少ない時は、だいたいで大丈夫です。</p>
+    </div>` : ''}
+  </div>`;
+}
+function renderIntake(r) {
+  if (!hasIntake(r)) return '';
+  const total = dayKcal(r);
+  const w = r.weight != null ? r.weight : (prevWithWeight(r.date) || {}).weight;
+  const e = energyInfo(w, r.date);
+  let diff = '';
+  if (e) {
+    const goal = e.target || e.keep, d = total - goal;
+    diff = `<div class="ik-goal">1日の目安 ${kcal(goal)}kcal</div>
+      <div class="ik-diff ${d > 0 ? 'over' : 'under'}">${d > 0 ? `目安より ${kcal(d)}kcal オーバー` : d < 0 ? `目安まで あと ${kcal(-d)}kcal` : 'ぴったり目安どおり！'}</div>`;
+    const dn = r.meals.dinner; const dayDone = r.date < todayKey() || dn.skipped || (dn.items || []).length > 0;
+    if (total < e.bmr && dayDone) diff += `<div class="kind">今日は基礎代謝（${kcal(e.bmr)}kcal）より少なめです。食べなさすぎると体が燃やすのをやめてしまうので、もう少し食べてくださいね。</div>`;
+    else if (d > 300) diff += `<div class="kind">食べすぎた日があっても大丈夫。明日、朝ごはんをしっかり食べて、いつものペースにもどしましょう。</div>`;
+  }
+  return `<div class="intake"><div class="ik-cap">🍽️ 今日食べたカロリー（およそ）</div>
+    <div class="ik-num">${kcal(total)}<span>kcal</span></div>${diff}</div>`;
 }
 function rerenderSec(id) {
   const el = document.getElementById('sec-' + id);
@@ -674,8 +742,15 @@ function buildReport(r) {
     if (m.time) parts.push(m.time.replace(/^0(\d):/, '$1:'));
     if (m.text.trim()) parts.push(m.text.trim().replace(/\s*\n\s*/g, '、'));
     if (m.photos.length) parts.push(`（写真${m.photos.length}枚）`);
+    if ((m.items || []).length) parts.push(`【約${kcal(mealKcal(m))}kcal】`);
     L.push(`${short} ${parts.length ? parts.join(' ').replace(' （写真', '（写真') : '―'}`);
   }
+  if (hasIntake(r)) {
+    const total = dayKcal(r), w = r.weight != null ? r.weight : (prevWithWeight(r.date) || {}).weight, e = energyInfo(w, r.date);
+    const goal = e ? (e.target || e.keep) : null, d = goal ? total - goal : 0;
+    L.push(`食べたカロリー 約${kcal(total)}kcal${goal ? `（目安${kcal(goal)}・${d > 0 ? kcal(d) + 'オーバー' : d < 0 ? 'あと' + kcal(-d) : 'ぴったり'}）` : ''}`);
+  }
+  { const bs = breakfastState(r); if (bs === 'drink') L.push('※朝ごはんが飲み物だけでした'); }
   const list = S.settings.checklist;
   if (list.length) {
     const doneL = list.filter(c => r.checks[c.id]);
@@ -1527,6 +1602,24 @@ document.addEventListener('click', async e => {
       r[k] = nv; saveRec(); rerenderSec('weight'); break;
     }
     case 'sameW': { r.weight = Number($('[data-num="weight"]').placeholder); saveRec(); rerenderSec('weight'); break; }
+    case 'kopen': { S.kcalOpen = S.kcalOpen === v ? null : v; rerenderSec('meals'); break; }
+    case 'kadd': {
+      const k = el.dataset.meal, f = FOOD_MAP[v]; if (!f) break;
+      const m = r.meals[k]; m.items = m.items || [];
+      m.items.push({ n: f[0], k: f[1], ...(f[2] ? { d: 1 } : {}) });
+      const nm = f[0].replace(/ .*$/, '').split('・')[0];
+      if (!m.text.includes(nm)) m.text = m.text.trim() ? m.text.trim() + '、' + nm : nm;
+      saveRec(); rerenderSec('meals'); break;
+    }
+    case 'kaddown': {
+      const val = Number(num($('#kval-' + v).value)); const nm = $('#kname-' + v).value.trim();
+      if (!(val > 0 && val < 3000)) { toast('kcal の数字を入れてください'); break; }
+      const m = r.meals[v]; m.items = m.items || [];
+      m.items.push({ n: nm || 'その他', k: Math.round(val), ...(DRINK_RE.test(nm) ? { d: 1 } : {}) });
+      if (nm && !m.text.includes(nm)) m.text = m.text.trim() ? m.text.trim() + '、' + nm : nm;
+      saveRec(); rerenderSec('meals'); break;
+    }
+    case 'kdel': { const m = r.meals[el.dataset.meal]; m.items.splice(Number(v), 1); saveRec(); rerenderSec('meals'); break; }
     case 'skip': { const m = r.meals[v]; m.skipped = !m.skipped; saveRec(); rerenderSec('meals'); break; }
     case 'now': { const d = new Date(); r.meals[v].time = `${pad(d.getHours())}:${pad(d.getMinutes())}`; saveRec(); rerenderSec('meals'); break; }
     case 'delph': {
@@ -1692,4 +1785,4 @@ async function loadAll() {
 })();
 
 // テスト用に公開（画面からは使いません）
-window.__mk = { energyInfo, calcAge, buildReport, buildSummaryText, summarize, monthlyAverages, S, idb, loadAll, render, flushSaves };
+window.__mk = { breakfastState, dayKcal, energyInfo, calcAge, buildReport, buildSummaryText, summarize, monthlyAverages, S, idb, loadAll, render, flushSaves };
